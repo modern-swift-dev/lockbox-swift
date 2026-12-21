@@ -42,7 +42,8 @@
 
         @Test func internetPasswordSearchFiltersByServerAndSecurityDomain() throws {
             let criteria = KeychainPassword.internetPasswordSearchCriteria(
-                server: "example.com",
+                // Lockbox saves hosts in lowercase.
+                server: "Example.COM",
                 securityDomain: "realm",
                 accessGroup: nil,
                 useDataProtectionKeychain: true

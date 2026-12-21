@@ -150,7 +150,10 @@
         /// the search with `server` or `securityDomain`.
         ///
         /// - Parameters:
-        ///   - server: An optional server host to match.
+        ///   - server: An optional server host to match. It's lowercased, like the hosts
+        ///     Lockbox saves. To find an item whose stored host has uppercase letters, such as
+        ///     one saved by Lockbox 2, omit `server` and filter the handles, or search with
+        ///     ``KeychainCriterion/urlHost(_:)``.
         ///   - securityDomain: An optional security domain to match.
         ///   - accessGroup: An optional shared keychain access group used to limit the search.
         ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain.
@@ -190,7 +193,7 @@
                 accessibility: nil
             )
             if let server {
-                criteria.append(.urlHost(server))
+                criteria.append(.urlHost(server.lowercased()))
             }
             if let securityDomain {
                 criteria.append(.securityDomain(securityDomain))
