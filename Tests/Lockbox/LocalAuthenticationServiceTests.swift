@@ -67,6 +67,44 @@
             #expect(context.checkedPolicies == [.deviceOwnerAuthenticationWithBiometrics])
         }
 
+        @Test(.timeLimit(.minutes(1)), arguments: [LAContext.SecurityMode.highest, .normal])
+        func cancellingTheTaskDismissesThePrompt(mode: LAContext.SecurityMode) async throws {
+            let service = LocalAuthenticationService(reason: "Unlock", mode: mode, createContext: { PromptingContext() })
+            let prompting = try #require(service.context as? PromptingContext)
+            let accessControl = try #require(SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlocked, [], nil))
+
+            let evaluation = Task { await service.evaluate(access: accessControl, reason: nil) }
+            while !prompting.isPrompting {
+                await Task.yield()
+            }
+            evaluation.cancel()
+
+            guard case let .underlying(error) = await evaluation.value else {
+                Issue.record("Expected cancellation")
+                return
+            }
+            #expect((error as? LAError)?.code == .appCancel)
+            #expect(service.context !== prompting)
+        }
+
+        @Test func cancelledTaskDoesNotPrompt() async throws {
+            let service = LocalAuthenticationService(reason: "Unlock", createContext: { PromptingContext() })
+            let context = try #require(service.context as? PromptingContext)
+
+            let evaluation = Task {
+                // Cancelled before it evaluates.
+                withUnsafeCurrentTask { $0?.cancel() }
+                return await service.evaluate(policy: .deviceOwnerAuthentication, reason: nil)
+            }
+
+            guard case let .underlying(error) = await evaluation.value else {
+                Issue.record("Expected cancellation")
+                return
+            }
+            #expect((error as? LAError)?.code == .appCancel)
+            #expect(context.promptCount == 0)
+        }
+
         #if !targetEnvironment(simulator)
             @Test func supportedTypeIsInitializedOnFirstAccess() {
                 let service = LocalAuthenticationService(reason: "Test biometric availability")
@@ -85,6 +123,49 @@
         override func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool {
             checkedPolicies.append(policy)
             return super.canEvaluatePolicy(policy, error: error)
+        }
+    }
+
+    /// Prompts until it's invalidated, without showing anything.
+    private final class PromptingContext: LAContext, @unchecked Sendable {
+        private let lock = NSLock()
+        private var reply: ((Bool, (any Error)?) -> Void)?
+        private var prompts = 0
+
+        var isPrompting: Bool {
+            lock.withLock { reply != nil }
+        }
+
+        var promptCount: Int {
+            lock.withLock { prompts }
+        }
+
+        private func prompt(_ reply: @escaping (Bool, (any Error)?) -> Void) {
+            lock.withLock {
+                prompts += 1
+                self.reply = reply
+            }
+        }
+
+        override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, (any Error)?) -> Void) {
+            prompt(reply)
+        }
+
+        override func evaluateAccessControl(
+            _: SecAccessControl,
+            operation _: LAAccessControlOperation,
+            localizedReason _: String,
+            reply: @escaping (Bool, (any Error)?) -> Void
+        ) {
+            prompt(reply)
+        }
+
+        override func invalidate() {
+            let cancelled = lock.withLock {
+                defer { reply = nil }
+                return reply
+            }
+            cancelled?(false, LAError(.appCancel))
         }
     }
 

@@ -10,7 +10,8 @@
         /// prompts for local authentication. Overlapping calls run one at a time, in order,
         /// because they share one authentication context. Give each `BiometricService` its own
         /// ``LocalAuthenticationService``: calls on services that share one can still cancel each
-        /// other's prompts.
+        /// other's prompts. Cancelling the task that made a call dismisses its prompt and throws
+        /// ``BiometricServiceError/cancelled``.
         ///
         /// The item records the biometric state it was saved with. When the enrolled
         /// biometrics change, the keychain makes the item permanently unreadable;

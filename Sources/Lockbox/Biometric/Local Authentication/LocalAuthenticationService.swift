@@ -38,6 +38,9 @@
 
             private var currentContext: LAContext
 
+            /// Creates the contexts, so tests can supply ones that don't prompt.
+            private let createContext: @Sendable () -> LAContext
+
             /// The context shared with Local Authentication and keychain operations.
             ///
             /// ``invalidate()`` replaces this context, so read it for each operation
@@ -65,21 +68,47 @@
             ///   - fallbackTitle: The localized fallback-button title, or `nil` for the system default.
             ///   - cancelTitle: The localized cancel-button title, or `nil` for the system default.
             ///   - mode: The strategy used when evaluating keychain access.
-            public init(
+            public convenience init(
                 reason: String,
                 fallbackTitle: String? = nil,
                 cancelTitle: String? = nil,
                 mode: LAContext.SecurityMode = .adapt(.highest)
             ) {
+                self.init(
+                    reason: reason,
+                    fallbackTitle: fallbackTitle,
+                    cancelTitle: cancelTitle,
+                    mode: mode,
+                    createContext: { LAContext() }
+                )
+            }
+
+            init(
+                reason: String,
+                fallbackTitle: String? = nil,
+                cancelTitle: String? = nil,
+                mode: LAContext.SecurityMode = .adapt(.highest),
+                createContext: @escaping @Sendable () -> LAContext
+            ) {
                 self.reason = reason
                 self.fallbackTitle = fallbackTitle
                 self.cancelTitle = cancelTitle
                 self.mode = mode
-                currentContext = Self.makeContext(reason: reason, fallbackTitle: fallbackTitle, cancelTitle: cancelTitle)
+                self.createContext = createContext
+                currentContext = Self.configure(
+                    createContext(),
+                    reason: reason,
+                    fallbackTitle: fallbackTitle,
+                    cancelTitle: cancelTitle
+                )
             }
 
-            private static func makeContext(reason: String, fallbackTitle: String?, cancelTitle: String?) -> LAContext {
-                let context = LAContext()
+            private static func configure(
+                _ context: LAContext,
+                reason: String,
+                fallbackTitle: String?,
+                cancelTitle: String?
+            ) -> LAContext {
                 context.localizedReason = reason
                 context.localizedFallbackTitle = fallbackTitle
                 context.localizedCancelTitle = cancelTitle
@@ -113,19 +142,21 @@
             ///   - access: The access-control object protecting the item.
             ///   - operation: The keychain operation to authorize.
             ///   - reason: The localized explanation shown to the user, or `nil` to use ``reason``.
-            /// - Returns: The outcome of the authentication evaluation.
+            /// - Returns: The outcome of the authentication evaluation. Cancelling the task dismisses
+            ///   the prompt and returns `LAError.appCancel`.
             public func evaluate(
                 access: SecAccessControl,
                 operation: LAAccessControlOperation = .useItem,
                 reason: String?
             ) async -> LAContext.PolicyEvaluationResult {
-                await self.context.evaluate(
-                    accessControl: access,
-                    operation: operation,
-                    securityMode: mode,
-                    localizedReason: reason ?? self.reason
-                )
-
+                await evaluateUnlessCancelled { context in
+                    await context.evaluate(
+                        accessControl: access,
+                        operation: operation,
+                        securityMode: self.mode,
+                        localizedReason: reason ?? self.reason
+                    )
+                }
             }
 
             /// Evaluates a Local Authentication policy.
@@ -133,15 +164,34 @@
             /// - Parameters:
             ///   - policy: The policy to evaluate.
             ///   - reason: The localized explanation shown to the user, or `nil` to use ``reason``.
-            /// - Returns: The outcome of the authentication evaluation.
+            /// - Returns: The outcome of the authentication evaluation. Cancelling the task dismisses
+            ///   the prompt and returns `LAError.appCancel`.
             public func evaluate(
                 policy: LAPolicy = .deviceOwnerAuthentication,
                 reason: String?
             ) async -> LAContext.PolicyEvaluationResult {
-                await context.evaluate(
-                    policy: policy,
-                    reason: reason ?? self.reason
-                )
+                await evaluateUnlessCancelled { context in
+                    await context.evaluate(
+                        policy: policy,
+                        reason: reason ?? self.reason
+                    )
+                }
+            }
+
+            /// Evaluates with the current context, and dismisses the prompt if the task is cancelled.
+            private func evaluateUnlessCancelled(
+                _ evaluate: (LAContext) async -> LAContext.PolicyEvaluationResult
+            ) async -> LAContext.PolicyEvaluationResult {
+                // Read before checking for cancellation, which replaces the current context.
+                let context = context
+                guard !Task.isCancelled else {
+                    return .underlying(LAError(.appCancel))
+                }
+                return await withTaskCancellationHandler {
+                    await evaluate(context)
+                } onCancel: {
+                    invalidate()
+                }
             }
 
             /// Invalidates the current context and replaces it with a new one.
@@ -150,7 +200,12 @@
             /// evaluations already in progress on it are cancelled. Later operations use
             /// the new context, so the service remains usable.
             public func invalidate() {
-                let replacement = Self.makeContext(reason: reason, fallbackTitle: fallbackTitle, cancelTitle: cancelTitle)
+                let replacement = Self.configure(
+                    createContext(),
+                    reason: reason,
+                    fallbackTitle: fallbackTitle,
+                    cancelTitle: cancelTitle
+                )
                 let invalidated = lock.withLock {
                     let previous = currentContext
                     currentContext = replacement
