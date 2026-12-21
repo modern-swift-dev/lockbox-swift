@@ -156,7 +156,7 @@
             #expect(query[kSecAttrSecurityDomain as String] as? String == "realm")
             let plainQuery = try #require(withoutDomain.criteria.query as? [String: AnyObject])
             #expect(plainQuery[kSecAttrService as String] == nil)
-            #expect(plainQuery[kSecAttrSecurityDomain as String] == nil)
+            #expect(plainQuery[kSecAttrSecurityDomain as String] as? String == "")
         }
 
         @Test func dataProtectionKeychainIsOptIn() throws {

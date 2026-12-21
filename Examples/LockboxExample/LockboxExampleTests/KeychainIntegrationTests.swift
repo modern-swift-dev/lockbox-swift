@@ -178,6 +178,67 @@ import Testing
         #expect(try listed.compactMap { try $0.getString() } == ["secret"])
     }
 
+    @Test(arguments: [
+        ("https", "https", "realm"),
+        ("sftp", "https", nil),
+        ("sftp", "ftp", nil)
+    ] as [(String, String, String?)])
+    func internetPasswordTargetsOnlyItsOwnItem(scheme: String, otherScheme: String, otherDomain: String?) throws {
+        let host = "\(UUID().uuidString.lowercased()).invalid"
+        let handle = KeychainPassword.internet(url: try #require(URL(string: "\(scheme)://\(host)/p")), account: "user")
+        let other = KeychainPassword.internet(
+            url: try #require(URL(string: "\(otherScheme)://\(host)/p")),
+            securityDomain: otherDomain,
+            account: "user"
+        )
+        defer { cleanUp(handle, other) }
+        try other.set(string: "other")
+
+        #expect(try handle.getString() == nil)
+        try handle.set(string: "first")
+        try handle.set(string: "second")
+        #expect(try handle.getString() == "second")
+        #expect(try other.getString() == "other")
+        try handle.remove()
+        #expect(try handle.getString() == nil)
+        #expect(try other.getString() == "other")
+    }
+
+    /// Earlier versions created items without the attributes the URL lacks.
+    @Test(arguments: [
+        ("https", [.urlScheme(.https), .urlPort(443)]),
+        ("ftp", [.urlScheme(.ftp)]),
+        ("sftp", [])
+    ] as [(String, [KeychainCriterion])])
+    func internetPasswordFindsItemsCreatedWithoutTheMissingAttributes(scheme: String, stored: [KeychainCriterion]) throws {
+        let host = "\(UUID().uuidString.lowercased()).invalid"
+        let earlier: [KeychainCriterion] = [
+            .securityClass(.internetPassword), .account("user"), .urlHost(host), .urlPath("/p"), .urlAuthenticationType(.default)
+        ] + stored
+        defer { try? earlier.delete() }
+        try earlier.create(data: Data("earlier".utf8))
+
+        let handle = KeychainPassword.internet(url: try #require(URL(string: "\(scheme)://\(host)/p")), account: "user")
+        #expect(try handle.getString() == "earlier")
+        try handle.set(string: "updated")
+        #expect(try earlier.retrieve()?.data == Data("updated".utf8))
+        #expect(try KeychainPassword.allInternetPassword(server: host).map { try $0.getString() } == ["updated"])
+    }
+
+    /// A URL without a host must not match items that have one.
+    @Test func internetPasswordWithoutHostTargetsOnlyItemsWithoutHost() throws {
+        let path = "/\(service)"
+        let hostless = KeychainPassword.internet(url: try #require(URL(string: "custom:\(path)")), account: "user")
+        let hosted = KeychainPassword.internet(url: try #require(URL(string: "custom://example.invalid\(path)")), account: "user")
+        defer { cleanUp(hostless, hosted) }
+        try hosted.set(string: "hosted")
+
+        #expect(try hostless.getString() == nil)
+        try hostless.set(string: "hostless")
+        #expect(try hostless.getString() == "hostless")
+        #expect(try hosted.getString() == "hosted")
+    }
+
     @Test func findAllReturnsDeviceOnlyAndSynchronizableItems() throws {
         let local = KeychainPassword.generic(service: service, account: "local", synchronizable: false)
         let synced = KeychainPassword.generic(service: service, account: "synced", synchronizable: true)

@@ -20,6 +20,7 @@
 
             /// A Security-framework protocol value without a named case.
             /// Preserves existing item identities when enumerating the keychain.
+            /// An empty string matches items stored without a protocol.
             case other(String)
 
             /// The Security-framework value used in a Keychain query.

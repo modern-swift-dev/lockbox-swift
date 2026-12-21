@@ -98,7 +98,8 @@
         /// Sets internet-password attributes from a URL and its authentication type.
         ///
         /// - The `http`, `https`, `ftp`, `ftps`, `smb`, and `ssh` schemes set the
-        ///   protocol. Other schemes, including `sftp`, don't set a protocol.
+        ///   protocol. Other schemes, including `sftp`, match only items stored without a
+        ///   protocol.
         /// - Input without a scheme is treated as `https`, with its first component as the
         ///   host: `example.com/login` is host `example.com` and path `/login`, and
         ///   `example.com:8443/login` also has port `8443`. Foundation reads the latter as
@@ -110,9 +111,9 @@
         ///   scheme followed only by digits, like `tel:5551`, is read as a host and port.
         ///   `URL(string:)` rejects some schemeless input, such as `192.0.2.1:80`.
         /// - An explicit port is always copied. Otherwise `http` uses port `80` and
-        ///   `https` uses port `443`; other schemes don't set a port.
-        /// - The host is copied in lowercase when present, so hosts that differ only in
-        ///   case identify the same item.
+        ///   `https` uses port `443`; other schemes match only items stored without a port.
+        /// - The host is copied in lowercase, so hosts that differ only in case identify the
+        ///   same item. A URL without a host matches only items stored without one.
         /// - An empty path is stored as `/`.
         /// - The authentication type defaults to ``AuthenticationType/default``
         ///   (`kSecAttrAuthenticationTypeDefault`). It's part of the item's identity.
@@ -474,7 +475,8 @@
                 case let .urlHost(value):
                     query[kSecAttrServer as String] = value as AnyObject?
                 case let .urlScheme(value):
-                    query[kSecAttrProtocol as String] = value.queryValue as AnyObject?
+                    // The keychain stores a missing protocol as the number 0. On iOS an empty string doesn't match it.
+                    query[kSecAttrProtocol as String] = value.queryValue.isEmpty ? NSNumber(value: 0) : value.queryValue as AnyObject?
                 case let .urlPort(value):
                     query[kSecAttrPort as String] = NSNumber(value: value) as AnyObject?
                 case let .urlPath(value):
@@ -496,32 +498,28 @@
 
         /// The internet-password criteria that represent a URL.
         ///
+        /// Every URL attribute is set, even when the URL lacks it: Keychain Services matches any
+        /// value for an attribute missing from a query, so leaving one out would read, update,
+        /// or delete other items. The values used for missing attributes are the ones Keychain
+        /// Services stores when an item is created without them.
+        ///
         /// See ``KeychainCriterion/url(_:_:)`` for the mapping rules.
         static func urlCriteria(_ input: URL, authenticationType: AuthenticationType) -> [KeychainCriterion] {
             let url = schemelessURLAsHTTPS(input) ?? input
-            var criteria: [KeychainCriterion] = []
             let internetProtocol: InternetProtocol? = if let scheme = url.scheme {
                 InternetProtocol(urlScheme: scheme)
             } else {
                 .https
             }
 
-            if let internetProtocol {
-                criteria.append(.urlScheme(internetProtocol))
-            }
-
-            if let port = url.port ?? internetProtocol?.defaultPort {
-                criteria.append(.urlPort(port))
-            }
-
-            if let host = url.host {
+            return [
+                .urlScheme(internetProtocol ?? .other("")),
+                .urlPort(url.port ?? internetProtocol?.defaultPort ?? 0),
                 // Host names are case-insensitive, so `Example.COM` and `example.com` share an item.
-                criteria.append(.urlHost(host.lowercased()))
-            }
-
-            criteria.append(.urlPath(url.path.isEmpty ? "/" : url.path))
-            criteria.append(.urlAuthenticationType(authenticationType))
-            return criteria
+                .urlHost(url.host?.lowercased() ?? ""),
+                .urlPath(url.path.isEmpty ? "/" : url.path),
+                .urlAuthenticationType(authenticationType)
+            ]
         }
 
         /// Returns `url` with an `https://` prefix when it's schemeless input such as

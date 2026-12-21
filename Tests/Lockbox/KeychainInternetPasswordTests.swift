@@ -105,7 +105,7 @@
             #expect(query[kSecAttrPath as String] as? String == "/")
         }
 
-        @Test func internetPasswordCreationWithUnknownSchemeOmitsProtocolAndPort() throws {
+        @Test func internetPasswordCreationWithUnknownSchemeMatchesNoProtocolAndPort() throws {
             let url = try #require(URL(string: "custom://api.example.com/auth"))
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(
@@ -116,8 +116,8 @@
             )
 
             let query = try #require(password.criteria.query as? [String: AnyObject])
-            #expect(query[kSecAttrProtocol as String] == nil)
-            #expect(query[kSecAttrPort as String] == nil)
+            #expect(query[kSecAttrProtocol as String] as? NSNumber == 0)
+            #expect(query[kSecAttrPort as String] as? NSNumber == 0)
             #expect(query[kSecAttrServer as String] as? String == "api.example.com")
             #expect(query[kSecAttrPath as String] as? String == "/auth")
             #expect(query[kSecAttrAuthenticationType as String] as? String == kSecAttrAuthenticationTypeHTTPBasic as String)
@@ -195,6 +195,76 @@
 
             let retrieved = try password.getString()
             #expect(retrieved == nil)
+        }
+
+        /// URLs, and the security domain of another item that differs only by the attribute
+        /// the handle under test lacks.
+        @Test(.requiresKeychain, arguments: [
+            ("https", "https", "realm"),
+            ("sftp", "https", nil),
+            ("sftp", "ftp", nil)
+        ] as [(String, String, String?)])
+        func handleTargetsOnlyItsOwnItem(scheme: String, otherScheme: String, otherDomain: String?) throws {
+            let host = "\(UUID().uuidString.lowercased()).invalid"
+            let handle = KeychainPassword.internet(url: try #require(URL(string: "\(scheme)://\(host)/p")), account: "user")
+            let other = KeychainPassword.internet(
+                url: try #require(URL(string: "\(otherScheme)://\(host)/p")),
+                securityDomain: otherDomain,
+                account: "user"
+            )
+            defer {
+                try? handle.remove()
+                try? other.remove()
+            }
+            try other.set(string: "other")
+
+            #expect(try handle.getString() == nil)
+            try handle.set(string: "first")
+            try handle.set(string: "second")
+            #expect(try handle.getString() == "second")
+            #expect(try other.getString() == "other")
+            try handle.remove()
+            #expect(try handle.getString() == nil)
+            #expect(try other.getString() == "other")
+        }
+
+        /// Earlier versions created items without the attributes the URL lacks.
+        @Test(.requiresKeychain, arguments: ["https", "ftp", "sftp"])
+        func handleFindsItemsCreatedWithoutTheMissingAttributes(scheme: String) throws {
+            let host = "\(UUID().uuidString.lowercased()).invalid"
+            var earlier: [KeychainCriterion] = [
+                .securityClass(.internetPassword), .account("user"), .urlHost(host), .urlPath("/p"), .urlAuthenticationType(.default)
+            ]
+            if let internetProtocol = KeychainCriterion.InternetProtocol(urlScheme: scheme) {
+                earlier.append(.urlScheme(internetProtocol))
+                earlier += internetProtocol.defaultPort.map { [.urlPort($0)] } ?? []
+            }
+            defer { try? earlier.delete() }
+            try earlier.create(data: Data("earlier".utf8))
+
+            let handle = KeychainPassword.internet(url: try #require(URL(string: "\(scheme)://\(host)/p")), account: "user")
+            #expect(try handle.getString() == "earlier")
+            try handle.set(string: "updated")
+            #expect(try earlier.retrieve()?.data == Data("updated".utf8))
+            #expect(try KeychainPassword.allInternetPassword(server: host).map { try $0.getString() } == ["updated"])
+        }
+
+        /// A URL without a host, such as `mailto:`, must not match items that have one.
+        @Test(.requiresKeychain) func handleWithoutHostTargetsOnlyItemsWithoutHost() throws {
+            let account = UUID().uuidString
+            let path = "/\(account)"
+            let hostless = KeychainPassword.internet(url: try #require(URL(string: "custom:\(path)")), account: account)
+            let hosted = KeychainPassword.internet(url: try #require(URL(string: "custom://example.invalid\(path)")), account: account)
+            defer {
+                try? hostless.remove()
+                try? hosted.remove()
+            }
+            try hosted.set(string: "hosted")
+
+            #expect(try hostless.getString() == nil)
+            try hostless.set(string: "hostless")
+            #expect(try hostless.getString() == "hostless")
+            #expect(try hosted.getString() == "hosted")
         }
     }
 

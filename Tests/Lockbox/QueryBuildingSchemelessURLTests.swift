@@ -5,7 +5,8 @@
 
     @Suite(.serialized) struct QueryBuildingSchemelessURLTests {
 
-        /// The identity attributes a URL maps to.
+        /// The identity attributes a URL maps to. `nil` means the query must match only items
+        /// stored without the attribute.
         struct Expected: Sendable, CustomTestStringConvertible {
             let input: String
             let internetProtocol: String?
@@ -70,9 +71,9 @@
         ]
 
         private func expectQuery(_ query: [String: AnyObject], matches expected: Expected) {
-            #expect(query[kSecAttrProtocol as String] as? String == expected.internetProtocol, "protocol")
-            #expect(query[kSecAttrServer as String] as? String == expected.server, "server")
-            #expect((query[kSecAttrPort as String] as? NSNumber)?.intValue == expected.port, "port")
+            #expect(query[kSecAttrProtocol as String] as? NSObject == expected.internetProtocol as NSString? ?? NSNumber(value: 0), "protocol")
+            #expect(query[kSecAttrServer as String] as? String == expected.server ?? "", "server")
+            #expect((query[kSecAttrPort as String] as? NSNumber)?.intValue == expected.port ?? 0, "port")
             #expect(query[kSecAttrPath as String] as? String == expected.path, "path")
         }
 

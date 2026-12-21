@@ -5,7 +5,7 @@
 
     @Suite(.serialized) struct QueryBuildingURLTests {
 
-        @Test func queryContainsURLWithSFTPHasNoProtocol() throws {
+        @Test func queryContainsURLWithSFTPMatchesNoProtocol() throws {
             let url = try #require(URL(string: "sftp://files.example.com/path"))
             let criteria: [KeychainCriterion] = [
                 .url(url)
@@ -13,7 +13,7 @@
             let query = try #require(criteria.query as? [String: AnyObject])
 
             // SFTP runs over SSH, so it must not be recorded as FTPS.
-            #expect(query[kSecAttrProtocol as String] == nil)
+            #expect(query[kSecAttrProtocol as String] as? NSNumber == 0)
             #expect(query[kSecAttrServer as String] as? String == "files.example.com")
         }
 
@@ -66,8 +66,8 @@
             ]
             let query = try #require(criteria.query as? [String: AnyObject])
 
-            // Unknown scheme should not set protocol
-            #expect(query[kSecAttrProtocol as String] == nil)
+            // An unknown scheme matches only items stored without a protocol.
+            #expect(query[kSecAttrProtocol as String] as? NSNumber == 0)
             #expect(query[kSecAttrServer as String] as? String == "server.example.com")
         }
 
@@ -137,12 +137,12 @@
             #expect((query[kSecAttrPort as String] as? NSNumber)?.intValue == 2222)
         }
 
-        @Test func urlWithoutPortHasNoDefaultPortForNonHTTPSchemes() throws {
+        @Test func urlWithoutPortMatchesNoPortForNonHTTPSchemes() throws {
             let url = try #require(URL(string: "ftp://files.example.com"))
             let query = try #require([KeychainCriterion.url(url)].query as? [String: AnyObject])
 
             #expect(query[kSecAttrProtocol as String] as? String == kSecAttrProtocolFTP as String)
-            #expect(query[kSecAttrPort as String] == nil)
+            #expect(query[kSecAttrPort as String] as? NSNumber == 0)
         }
 
         @Test func urlSchemeHTTPQueryValue() throws {

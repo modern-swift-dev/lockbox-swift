@@ -23,7 +23,8 @@
             ///     Defaults to ``KeychainCriterion/AuthenticationType/default``, the same default
             ///     as ``KeychainCriterion/url(_:_:)``. It's part of the item's identity.
             ///   - securityDomain: An optional security domain, such as an HTTP
-            ///     authentication realm (`kSecAttrSecurityDomain`).
+            ///     authentication realm (`kSecAttrSecurityDomain`). It's part of the item's identity:
+            ///     `nil` identifies the item stored without a security domain.
             ///   - account: The account identifier, such as a user name or email address.
             ///   - accessGroup: An optional shared keychain access group. The calling app must
             ///     have the corresponding entitlement.
@@ -92,7 +93,8 @@
             ///     Defaults to ``KeychainCriterion/AuthenticationType/default``, the same default
             ///     as ``KeychainCriterion/url(_:_:)``. It's part of the item's identity.
             ///   - securityDomain: An optional security domain, such as an HTTP
-            ///     authentication realm (`kSecAttrSecurityDomain`).
+            ///     authentication realm (`kSecAttrSecurityDomain`). It's part of the item's identity:
+            ///     `nil` identifies the item stored without a security domain.
             ///   - account: The account identifier, such as a user name or email address.
             ///   - accessGroup: An optional shared keychain access group. The calling app must
             ///     have the corresponding entitlement.
@@ -223,12 +225,10 @@
             var criteria: [KeychainCriterion] = [
                 .securityClass(.internetPassword),
                 .account(account),
+                // Without a security domain, the query would match the items of every domain.
+                .securityDomain(securityDomain ?? ""),
                 .synchronizable(synchronizable)
             ]
-
-            if let securityDomain {
-                criteria.append(.securityDomain(securityDomain))
-            }
 
             if let accessGroup {
                 criteria.append(.accessGroup(accessGroup))
