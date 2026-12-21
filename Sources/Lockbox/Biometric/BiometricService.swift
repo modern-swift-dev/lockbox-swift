@@ -33,7 +33,7 @@
         public final class BiometricService: BiometricServiceProtocol, Sendable {
 
             /// The encoded representation of credentials stored in the keychain.
-            public struct Credentials: Codable, Sendable, Equatable {
+            public struct Credentials: Codable, Sendable, Equatable, CustomReflectable {
                 /// The username associated with the stored credential.
                 public let username: String
 
@@ -48,6 +48,11 @@
                 public init(username: String, password: String) {
                     self.username = username
                     self.password = password
+                }
+
+                /// Hides the password when the credentials are printed, logged, or dumped.
+                public var customMirror: Mirror {
+                    Mirror(self, children: ["username": username, "password": "<redacted>"], displayStyle: .struct)
                 }
             }
 

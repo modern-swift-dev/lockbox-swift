@@ -88,6 +88,17 @@
                 #expect(authentication.evaluationCount == 0)
             }
 
+            @Test func printingCredentialsHidesThePassword() {
+                let credentials = BiometricService.Credentials(username: "user", password: "hunter2")
+                var dumped = ""
+                dump(credentials, to: &dumped)
+
+                for text in ["\(credentials)", String(reflecting: credentials), "\([credentials])", dumped] {
+                    #expect(text.contains("user"))
+                    #expect(!text.contains("hunter2"))
+                }
+            }
+
             @Test func missingCredentialsThrowNoCredentialsBeforeAuthentication() async {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)

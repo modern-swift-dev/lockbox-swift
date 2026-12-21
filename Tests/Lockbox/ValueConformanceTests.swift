@@ -17,6 +17,17 @@
             requireSendable(KeychainPassword.Protection.self)
         }
 
+        /// `Data` prints as its size, so records and criteria don't leak secrets into logs.
+        @Test func printingRecordsAndCriteriaHidesTheData() {
+            let secret = Data("hunter2".utf8)
+            let record = KeychainRecord([kSecValueData as String: secret as NSData])
+
+            for text in ["\(record)", String(reflecting: record), "\([KeychainCriterion.data(secret)])"] {
+                #expect(text.contains("7 bytes"))
+                #expect(!text.contains("hunter2"))
+            }
+        }
+
         @Test func recordsWithSameAttributesAreEqual() {
             let attributes: [String: AnyObject] = [
                 kSecAttrService as String: "service" as NSString,
