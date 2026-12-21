@@ -60,7 +60,8 @@
         /// A URL assembled from the record's internet-password attributes.
         ///
         /// Preserves supported protocols and leaves the scheme absent when the record
-        /// has none. Returns `nil` for unrecognized protocols or a missing host.
+        /// has none. The port is absent when the item was stored without one, which Keychain
+        /// Services reports as port `0`. Returns `nil` for unrecognized protocols or a missing host.
         public var url: URL? {
             var component = URLComponents()
             guard let urlHost, !urlHost.isEmpty else {
@@ -72,8 +73,9 @@
                 }
                 component.scheme = scheme
             }
-            component.host = urlHost
-            component.port = urlPort
+            // `URL.host` strips the brackets an IPv6 address needs in a URL.
+            component.host = urlHost.contains(":") && !urlHost.hasPrefix("[") ? "[\(urlHost)]" : urlHost
+            component.port = urlPort == 0 ? nil : urlPort
             component.path = urlPath ?? ""
             return component.url
         }

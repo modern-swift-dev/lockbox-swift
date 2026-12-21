@@ -277,6 +277,20 @@
             #expect(url?.path == "/v1/auth")
         }
 
+        /// The URL of an item saved for a URL, as Keychain Services reports its attributes.
+        @Test(arguments: [
+            "https://[::1]:8443/x",
+            "https://[2001:db8::1]:443/x",
+            "ssh://host.example.com/x",
+            "ftp://files.example.com:2121/pub"
+        ])
+        func urlRoundTripsThroughItsKeychainAttributes(string: String) throws {
+            let url = try #require(URL(string: string))
+            let attributes = try #require([KeychainCriterion.url(url)].query as? [String: AnyObject])
+
+            #expect(KeychainRecord(attributes).url == url)
+        }
+
         // MARK: - Complete Record Parsing
 
         @Test func initParsesCompleteGenericPasswordAttributes() throws {
