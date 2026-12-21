@@ -19,6 +19,21 @@
             #expect(service.context.canEvaluatePolicy(policy, error: nil) == available)
         }
 
+        @Test func availabilityErrorIsTheOneLocalAuthenticationReports() {
+            let service = LocalAuthenticationService(reason: "Test biometric availability")
+            let policy = LAPolicy.deviceOwnerAuthenticationWithBiometrics
+            var error: NSError?
+            let available = service.context.canEvaluatePolicy(policy, error: &error)
+
+            #expect((service.availabilityError(for: policy) == nil) == available)
+            #expect(service.availabilityError(for: policy)?.errorCode == error?.code)
+        }
+
+        @Test func availabilityErrorDefaultsToNotEnrolled() {
+            let service = ContextOnlyAuthenticationService(context: LAContext())
+            #expect(service.availabilityError(for: .deviceOwnerAuthentication)?.code == .biometryNotEnrolled)
+        }
+
         @Test func invalidateReplacesContextWithSameConfiguration() {
             let service = LocalAuthenticationService(reason: "Unlock", fallbackTitle: "Use Password", cancelTitle: "Not Now")
             let previous = service.context

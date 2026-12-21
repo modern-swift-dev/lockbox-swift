@@ -47,7 +47,8 @@
             /// The user or system cancelled authentication.
             case cancelled
 
-            /// Biometric authentication is temporarily unavailable.
+            /// The device supports biometric authentication, but the app can't use it now, for
+            /// example because the user denied the app access to Face ID.
             case unavailable
 
             /// Local Authentication returned an unrecognized error.
@@ -86,7 +87,7 @@
                     case .cancelled:
                         "Biometric authentication was cancelled."
                     case .unavailable:
-                        "Biometric authentication is temporarily unavailable."
+                        "Biometric authentication is unavailable."
                     case .unknown:
                         "Biometric authentication failed with an unknown error."
                     case let .underlying(error):

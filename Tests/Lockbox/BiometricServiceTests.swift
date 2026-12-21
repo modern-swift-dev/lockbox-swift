@@ -65,6 +65,29 @@
                 }
             }
 
+            /// Local Authentication reports these before showing a prompt.
+            @Test(arguments: [
+                (LAError.Code.biometryLockout, BiometricServiceError.lockedOut),
+                (.biometryNotEnrolled, .unconfigured),
+                (.passcodeNotSet, .unconfigured),
+                // The device has Face ID, so the user denied the app access to it.
+                (.biometryNotAvailable, .unavailable)
+            ])
+            func unavailableBiometricsReportTheReason(code: LAError.Code, expected: BiometricServiceError) async throws {
+                let authentication = MockLocalAuthenticationService(isConfigured: false, availabilityError: LAError(code))
+                let service = makeService(authentication: authentication)
+
+                let saveError = await #expect(throws: BiometricServiceError.self) {
+                    try await service.save(username: "user@example.com", password: "secret")
+                }
+                let retrieveError = await #expect(throws: BiometricServiceError.self) {
+                    _ = try await service.retrieve()
+                }
+                #expect(String(describing: try #require(saveError)) == String(describing: expected))
+                #expect(String(describing: try #require(retrieveError)) == String(describing: expected))
+                #expect(authentication.evaluationCount == 0)
+            }
+
             @Test func missingCredentialsThrowNoCredentialsBeforeAuthentication() async {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
@@ -604,6 +627,7 @@
             private var currentContext = LAContext()
             private var contextsEvaluated: [LAContext] = []
             private var state: Data?
+            private let reportedAvailabilityError: LAError?
             private let holdsEvaluations: Bool
             private var prompt: CheckedContinuation<LAContext.PolicyEvaluationResult, Never>?
 
@@ -649,8 +673,10 @@
                 isConfigured: Bool = true,
                 result: LAContext.PolicyEvaluationResult = .failed,
                 biometricState: Data? = Data([1]),
+                availabilityError: LAError? = nil,
                 holdsEvaluations: Bool = false
             ) {
+                reportedAvailabilityError = availabilityError
                 self.holdsEvaluations = holdsEvaluations
                 self.supportedType = supportedType
                 self.isConfigured = isConfigured
@@ -660,6 +686,10 @@
 
             func isProperlyConfigured(for _: LAPolicy) -> Bool {
                 isConfigured
+            }
+
+            func availabilityError(for _: LAPolicy) -> LAError? {
+                reportedAvailabilityError ?? (isConfigured ? nil : LAError(.biometryNotEnrolled))
             }
 
             func evaluate(

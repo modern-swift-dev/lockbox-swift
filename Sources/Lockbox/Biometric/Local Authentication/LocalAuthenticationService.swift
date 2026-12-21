@@ -94,6 +94,19 @@
                 context.canEvaluatePolicy(policy, error: nil)
             }
 
+            /// Finds why the context can't evaluate an authentication policy.
+            ///
+            /// - Parameter policy: The policy whose availability should be checked.
+            /// - Returns: The reason Local Authentication reports, such as
+            ///   `LAError.biometryLockout`, or `nil` when the policy can be evaluated.
+            public func availabilityError(for policy: LAPolicy) -> LAError? {
+                var error: NSError?
+                guard !context.canEvaluatePolicy(policy, error: &error) else {
+                    return nil
+                }
+                return error as? LAError ?? LAError(.biometryNotAvailable)
+            }
+
             /// Evaluates the access control protecting a keychain item.
             ///
             /// - Parameters:

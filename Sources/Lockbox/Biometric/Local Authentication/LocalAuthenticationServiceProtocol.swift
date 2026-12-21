@@ -18,6 +18,16 @@
             /// - Returns: `true` when the policy can be evaluated; otherwise, `false`.
             func isProperlyConfigured(for policy: LAPolicy) -> Bool
 
+            /// Finds why the context can't evaluate an authentication policy.
+            ///
+            /// ``BiometricService`` uses the error to tell a lockout from missing enrollment.
+            /// The default implementation only knows ``isProperlyConfigured(for:)``, so it
+            /// reports `LAError.biometryNotEnrolled` for every failure.
+            ///
+            /// - Parameter policy: The policy whose availability should be checked.
+            /// - Returns: The reason, or `nil` when the policy can be evaluated.
+            func availabilityError(for policy: LAPolicy) -> LAError?
+
             /// Evaluates the access control protecting a keychain item.
             ///
             /// - Parameters:
@@ -57,6 +67,11 @@
         }
 
         public extension LocalAuthenticationServiceProtocol {
+            /// Reports `LAError.biometryNotEnrolled` when ``isProperlyConfigured(for:)`` is `false`.
+            func availabilityError(for policy: LAPolicy) -> LAError? {
+                isProperlyConfigured(for: policy) ? nil : LAError(.biometryNotEnrolled)
+            }
+
             /// The biometric state hash of the device's enrolled biometrics, or `nil` when
             /// none are enrolled or the state isn't available.
             ///

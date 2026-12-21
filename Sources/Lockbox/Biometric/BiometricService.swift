@@ -79,6 +79,10 @@
             }
 
             /// A Boolean value that indicates whether biometric authentication can be evaluated.
+            ///
+            /// It's also `false` while biometrics are locked out or the user has denied the app
+            /// access to them. ``save(username:password:)`` and ``retrieve()`` throw an error
+            /// that tells these cases apart.
             public var isProperlyConfigured: Bool {
                 localAuthenticationService.isProperlyConfigured(for: .deviceOwnerAuthenticationWithBiometrics)
             }
@@ -187,12 +191,7 @@
             public func save(username: String, password: String) async throws {
                 await beginAuthenticating()
                 defer { endAuthenticating() }
-                guard supportedByDevice else {
-                    throw BiometricServiceError.unsupported
-                }
-                guard isProperlyConfigured else {
-                    throw BiometricServiceError.unconfigured
-                }
+                try checkAvailability()
 
                 let authentication = localAuthenticationService
                 // A context that's already authenticated would let the keychain skip the prompt.
@@ -251,12 +250,7 @@
             public func retrieve() async throws -> Credentials {
                 await beginAuthenticating()
                 defer { endAuthenticating() }
-                guard supportedByDevice else {
-                    throw BiometricServiceError.unsupported
-                }
-                guard isProperlyConfigured else {
-                    throw BiometricServiceError.unconfigured
-                }
+                try checkAvailability()
                 let (keychain, authentication) = (keychain, localAuthenticationService)
                 // Don't ask the user to authenticate for credentials they can't read.
                 try await Self.performOffMainActor {
@@ -300,6 +294,19 @@
                 await Self.performOffMainActor {
                     try? keychain.remove()
                 }
+            }
+
+            /// Throws the reason biometric authentication can't be evaluated, if any.
+            private func checkAvailability() throws(BiometricServiceError) {
+                guard supportedByDevice else {
+                    throw .unsupported
+                }
+                guard let error = localAuthenticationService
+                    .availabilityError(for: .deviceOwnerAuthenticationWithBiometrics) else {
+                    return
+                }
+                // The device has biometric hardware, so the user or a profile disallows using it.
+                throw error.code == .biometryNotAvailable ? .unavailable : .from(error: error)
             }
 
             /// Waits until no other call is using the authentication context.
