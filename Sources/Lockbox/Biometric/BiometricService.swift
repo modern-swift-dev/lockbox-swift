@@ -241,7 +241,8 @@
             /// - Returns: The decoded username and password.
             /// - Throws: ``BiometricServiceError`` when biometrics are unsupported or not
             ///   configured, authentication fails or is locked out, or stored data cannot be
-            ///   read or decoded. Two cases are checked before prompting:
+            ///   read or decoded. Keychain errors are wrapped in
+            ///   ``BiometricServiceError/underlying(_:)``. Two cases are checked before prompting:
             ///   ``BiometricServiceError/noCredentials`` when nothing is stored, and
             ///   ``BiometricServiceError/biometricChanged`` when the biometric state changed
             ///   since the credentials were saved; call ``save(username:password:)`` to
@@ -378,6 +379,8 @@
                         }
                     case .locked:
                         return
+                    case let .failed(error):
+                        throw .underlying(error)
                 }
             }
         }

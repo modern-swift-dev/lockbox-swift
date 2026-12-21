@@ -326,7 +326,26 @@
                     == .locked)
                 #expect(KeychainBiometricCredentialStore.storedItem(status: errSecItemNotFound, attributes: nil) == .missing)
                 #expect(KeychainBiometricCredentialStore.storedItem(status: errSecMissingEntitlement, attributes: nil)
-                    == .missing)
+                    == .failed(.missingEntitlement))
+            }
+
+            @Test func retrieveReportsAKeychainErrorBeforePrompting() async {
+                let authentication = MockLocalAuthenticationService(result: .success)
+                let keychain = MockBiometricCredentialStore(
+                    authentication: authentication,
+                    storedItemOverride: .failed(.missingEntitlement)
+                )
+                let service = makeService(authentication: authentication, keychain: keychain)
+
+                do {
+                    _ = try await service.retrieve()
+                    Issue.record("Expected a keychain error")
+                } catch let BiometricServiceError.underlying(error) {
+                    #expect(error as? KeychainError == .missingEntitlement)
+                    #expect(authentication.evaluationCount == 0)
+                } catch {
+                    Issue.record("Unexpected error: \(error)")
+                }
             }
 
             @Test func addQueryRecordsTheBiometricStateWithTheProtectedData() throws {
@@ -406,7 +425,8 @@
                 (.stored(biometricState: nil), Data([1]), false),
                 // The device's current state isn't available.
                 (.stored(biometricState: Data([1])), nil, false),
-                (.locked, Data([1]), true)
+                (.locked, Data([1]), true),
+                (.failed(.missingEntitlement), Data([1]), false)
             ] as [(StoredBiometricItem, Data?, Bool)])
             func hasCredentialsAgreesWithRetrieve(item: StoredBiometricItem, currentState: Data?, expected: Bool) async {
                 let authentication = MockLocalAuthenticationService(result: .success, biometricState: currentState)

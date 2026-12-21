@@ -14,6 +14,10 @@
         /// An item is stored, but its attributes can't be read without user interaction,
         /// for example while the device is locked.
         case locked
+
+        /// The keychain couldn't be searched, for example because the app lacks the keychain
+        /// entitlement.
+        case failed(KeychainError)
     }
 
     /// The storage operations used by biometric credential flows.
@@ -70,15 +74,17 @@
             return Self.storedItem(status: status, attributes: result as? [String: Any])
         }
 
-        /// Interprets an existence query's result. Other keychain errors count as no item.
+        /// Interprets an attribute query's result.
         static func storedItem(status: OSStatus, attributes: [String: Any]?) -> StoredBiometricItem {
             switch status {
                 case errSecSuccess:
                     .stored(biometricState: attributes?[kSecAttrGeneric as String] as? Data)
                 case errSecInteractionNotAllowed:
                     .locked
-                default:
+                case errSecItemNotFound:
                     .missing
+                default:
+                    .failed(KeychainError(status: status))
             }
         }
 
