@@ -240,7 +240,7 @@ private final class ExampleViewModel: ObservableObject {
             biometricPassword = credentials.password
             reportSuccess("Biometric credentials retrieved into the secure fields.")
         } catch BiometricServiceError.biometricChanged {
-            // The saved credentials can never be read again. Saving replaces them; no forget() needed.
+            // The saved credentials can't be used again. Saving replaces them; no forget() needed.
             biometricPassword = ""
             reportError("Your Face ID or Touch ID enrollment changed. Enter your password, then save again.")
         } catch {

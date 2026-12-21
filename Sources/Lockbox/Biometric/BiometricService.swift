@@ -243,9 +243,9 @@
             ///   configured, authentication fails or is locked out, or stored data cannot be
             ///   read or decoded. Two cases are checked before prompting:
             ///   ``BiometricServiceError/noCredentials`` when nothing is stored, and
-            ///   ``BiometricServiceError/biometricChanged`` when the enrolled biometrics changed
-            ///   since the credentials were saved, so they can never be read; call
-            ///   ``save(username:password:)`` to replace them. A lockout leaves stored
+            ///   ``BiometricServiceError/biometricChanged`` when the biometric state changed
+            ///   since the credentials were saved; call ``save(username:password:)`` to
+            ///   replace them. A lockout leaves stored
             ///   credentials in place; call ``forget()`` if your app should discard them.
             public func retrieve() async throws -> Credentials {
                 await beginAuthenticating()

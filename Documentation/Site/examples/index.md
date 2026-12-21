@@ -116,7 +116,7 @@ do {
     let saved = try await credentials.retrieve()
     print(saved.username, saved.password)
 } catch BiometricServiceError.biometricChanged {
-    // The enrolled biometrics changed, so the saved credentials can never be read.
+    // The enrolled biometrics changed, so the saved credentials can't be used.
     // Sign the user in another way, then save again. You don't need forget() first.
 }
 ```
@@ -132,6 +132,8 @@ The credentials are protected by the biometric set enrolled when they were saved
 - `save(username:password:)` replaces the credentials.
 
 `retrieve()` also throws `.biometricChanged` for credentials saved without a recorded state, such as by Lockbox 2, and on a device that doesn't report its biometric state. Saving again fixes the first case.
+
+A major OS update can, exceptionally, change the biometric state the system reports even though the enrolled biometrics are the same. Lockbox can't tell that from a real change, so it throws `.biometricChanged` then too, and the user signs in and saves once more.
 
 `hasCredentials` and `forget()` run their keychain work off the main actor, so both are `async`:
 

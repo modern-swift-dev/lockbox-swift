@@ -65,7 +65,7 @@ do {
 ## Biometric credentials
 
 - **Every `save` and `retrieve` prompts.** Lockbox 2 reused one authenticated context, so after the first unlock later calls could succeed without a prompt. Lockbox 3 authenticates each call with a fresh context.
-- **A biometric change makes the credentials unreadable.** Items stay protected by the current biometric set, so the keychain invalidates them when fingers or faces are enrolled or removed. `retrieve()` throws `BiometricServiceError.biometricChanged` before prompting, and `hasCredentials` is `false`.
+- **A biometric change makes the credentials unreadable.** Items stay protected by the current biometric set, so the keychain invalidates them when fingers or faces are enrolled or removed. `retrieve()` throws `BiometricServiceError.biometricChanged` before prompting, and `hasCredentials` is `false`. A major OS update can, exceptionally, have the same effect.
 - **`save` replaces any existing credentials**, including invalidated ones, without `forget()` first. It deletes the old item, then adds the new one, so if adding fails the old credentials are already gone.
 - **`save` throws `.unavailable`** when the device doesn't report its biometric state.
 

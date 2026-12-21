@@ -15,8 +15,8 @@
             /// No credentials are stored.
             case noCredentials
 
-            /// The stored credentials can't be read because the enrolled biometrics changed
-            /// after they were saved.
+            /// The stored credentials can't be used because the biometric state changed after
+            /// they were saved, normally because the enrolled biometrics changed.
             ///
             /// Credentials are protected by the biometric set that was enrolled when they
             /// were saved. Adding or removing a fingerprint, or re-enrolling a face, makes
@@ -27,6 +27,10 @@
             /// The same error is reported when that comparison isn't possible: credentials
             /// saved without a recorded state, such as by Lockbox 2, or a device that doesn't
             /// report its current biometric state.
+            ///
+            /// A major OS update can, exceptionally, change the biometric state the system
+            /// reports even though the enrolled biometrics are the same. Lockbox can't tell that
+            /// from a real change, so it reports this error then too.
             ///
             /// Ask the user to sign in another way, then call
             /// ``BiometricService/save(username:password:)``, which replaces the credentials.
