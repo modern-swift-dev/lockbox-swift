@@ -7,7 +7,10 @@
         ///
         /// `BiometricService` protects a generic-password item with the device's current
         /// biometric set. Every call to ``save(username:password:)`` and ``retrieve()``
-        /// prompts for local authentication.
+        /// prompts for local authentication. Overlapping calls run one at a time, in order,
+        /// because they share one authentication context. Give each `BiometricService` its own
+        /// ``LocalAuthenticationService``: calls on services that share one can still cancel each
+        /// other's prompts.
         ///
         /// The item records the biometric state it was saved with. When the enrolled
         /// biometrics change, the keychain makes the item permanently unreadable;
@@ -62,6 +65,13 @@
 
             /// The Keychain Item that wraps the credentials
             let keychain: any BiometricCredentialStore
+
+            /// Whether a ``save(username:password:)`` or ``retrieve()`` is using the
+            /// authentication context.
+            private var isAuthenticating = false
+
+            /// Calls waiting to use the authentication context, in order.
+            private var waitingCalls: [CheckedContinuation<Void, Never>] = []
 
             /// The biometric authentication technology supported by the device.
             public var supportedType: LABiometryType {
@@ -175,6 +185,8 @@
             ///   Encoding and keychain errors are wrapped in ``BiometricServiceError/underlying(_:)``.
             ///   If adding the new credentials fails, the old ones have already been deleted.
             public func save(username: String, password: String) async throws {
+                await beginAuthenticating()
+                defer { endAuthenticating() }
                 guard supportedByDevice else {
                     throw BiometricServiceError.unsupported
                 }
@@ -237,6 +249,8 @@
             ///   ``save(username:password:)`` to replace them. A lockout leaves stored
             ///   credentials in place; call ``forget()`` if your app should discard them.
             public func retrieve() async throws -> Credentials {
+                await beginAuthenticating()
+                defer { endAuthenticating() }
                 guard supportedByDevice else {
                     throw BiometricServiceError.unsupported
                 }
@@ -285,6 +299,28 @@
                 let keychain = keychain
                 await Self.performOffMainActor {
                     try? keychain.remove()
+                }
+            }
+
+            /// Waits until no other call is using the authentication context.
+            ///
+            /// Each call invalidates the context when it starts and finishes, which would
+            /// cancel the prompt of a call that overlaps it.
+            private func beginAuthenticating() async {
+                guard isAuthenticating else {
+                    isAuthenticating = true
+                    return
+                }
+                await withCheckedContinuation { waitingCalls.append($0) }
+            }
+
+            /// Lets the next waiting call use the authentication context.
+            private func endAuthenticating() {
+                if waitingCalls.isEmpty {
+                    isAuthenticating = false
+                } else {
+                    // `isAuthenticating` stays `true`, so no other call can start first.
+                    waitingCalls.removeFirst().resume()
                 }
             }
 

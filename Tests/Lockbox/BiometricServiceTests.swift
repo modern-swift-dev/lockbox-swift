@@ -444,6 +444,36 @@
                 #expect(authentication.context !== saveContext)
             }
 
+            @Test(.timeLimit(.minutes(1))) func overlappingCallsRunOneAtATime() async throws {
+                let authentication = MockLocalAuthenticationService(result: .success, holdsEvaluations: true)
+                let keychain = MockBiometricCredentialStore(authentication: authentication)
+                let service = makeService(authentication: authentication, keychain: keychain)
+
+                let first = Task { try await service.save(username: "user", password: "first") }
+                while !authentication.isPrompting {
+                    await Task.yield()
+                }
+                let second = Task { try await service.save(username: "user", password: "second") }
+                let third = Task { try await service.retrieve() }
+                // Give the later calls a chance to interfere with the first prompt.
+                for _ in 0 ..< 100 {
+                    await Task.yield()
+                }
+                #expect(authentication.evaluationCount == 1)
+                #expect(authentication.isPrompting)
+
+                for prompt in 1 ... 3 {
+                    while authentication.evaluationCount < prompt || !authentication.isPrompting {
+                        await Task.yield()
+                    }
+                    authentication.answerPrompt()
+                }
+
+                try await first.value
+                try await second.value
+                #expect(try await third.value == .init(username: "user", password: "second"))
+            }
+
         }
 
         private final class MockBiometricCredentialStore: BiometricCredentialStore, @unchecked Sendable {
@@ -574,6 +604,26 @@
             private var currentContext = LAContext()
             private var contextsEvaluated: [LAContext] = []
             private var state: Data?
+            private let holdsEvaluations: Bool
+            private var prompt: CheckedContinuation<LAContext.PolicyEvaluationResult, Never>?
+
+            /// Whether an evaluation is waiting for ``answerPrompt()``.
+            var isPrompting: Bool {
+                lock.withLock { prompt != nil }
+            }
+
+            /// Finishes the evaluation in progress with ``result``.
+            func answerPrompt() {
+                finishPrompt(with: result)
+            }
+
+            private func finishPrompt(with result: LAContext.PolicyEvaluationResult) {
+                let finished = lock.withLock {
+                    defer { prompt = nil }
+                    return prompt
+                }
+                finished?.resume(returning: result)
+            }
 
             /// The context ``invalidate()`` replaced most recently, if any.
             var context: LAContext {
@@ -598,8 +648,10 @@
                 supportedType: LABiometryType = .faceID,
                 isConfigured: Bool = true,
                 result: LAContext.PolicyEvaluationResult = .failed,
-                biometricState: Data? = Data([1])
+                biometricState: Data? = Data([1]),
+                holdsEvaluations: Bool = false
             ) {
+                self.holdsEvaluations = holdsEvaluations
                 self.supportedType = supportedType
                 self.isConfigured = isConfigured
                 self.result = result
@@ -616,7 +668,12 @@
                 reason _: String?
             ) async -> LAContext.PolicyEvaluationResult {
                 lock.withLock { contextsEvaluated.append(currentContext) }
-                return result
+                guard holdsEvaluations else {
+                    return result
+                }
+                return await withCheckedContinuation { continuation in
+                    lock.withLock { prompt = continuation }
+                }
             }
 
             func evaluate(
@@ -626,11 +683,13 @@
                 .failed
             }
 
+            /// Like `LAContext`, cancels the evaluation in progress.
             func invalidate() {
                 lock.withLock {
                     currentContext.invalidate()
                     currentContext = LAContext()
                 }
+                finishPrompt(with: .underlying(LAError(.appCancel)))
             }
         }
     #endif
