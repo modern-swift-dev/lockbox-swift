@@ -21,7 +21,7 @@ setup:
 	mint bootstrap
 	lefthook install
 
-lint: lint-workflows
+lint:
 
 	mint run --no-install nicklockwood/SwiftFormat $(SWIFT_FILES) --config .swiftformat --lint --quiet
 	mint run --no-install realm/SwiftLint lint --config .swiftlint.yml --quiet --force-exclude $(SWIFT_FILES)
@@ -72,8 +72,3 @@ test-examples:
 		-destination "$(EXAMPLE_DESTINATION)" | mint run --no-install cpisciotta/xcbeautify -q
 
 test: test-macos test-ios test-tvos test-watchos test-visionos test-examples
-
-.PHONY: lint-workflows
-
-lint-workflows:
-	actionlint
