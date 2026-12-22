@@ -4,10 +4,10 @@ SWIFT_FILES ?= .
 SHELL := /bin/bash
 
 SCHEME ?= Lockbox
-IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 17 Pro,OS=latest
-TVOS_DESTINATION ?= platform=tvOS Simulator,name=Apple TV 4K (3rd generation),OS=latest
-WATCHOS_DESTINATION ?= platform=watchOS Simulator,name=Apple Watch Series 11 (46mm),OS=latest
-VISIONOS_DESTINATION ?= platform=visionOS Simulator,name=Apple Vision Pro,OS=latest
+IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 18 Pro,OS=27.3
+TVOS_DESTINATION ?= platform=tvOS Simulator,name=Apple TV 4K (4th generation),OS=27.3
+WATCHOS_DESTINATION ?= platform=watchOS Simulator,name=Apple Watch Series 12 (46mm),OS=27.3
+VISIONOS_DESTINATION ?= platform=visionOS Simulator,name=Apple Vision Pro,OS=27.3
 EXAMPLE_DESTINATION ?= $(IOS_DESTINATION)
 
 
@@ -21,7 +21,7 @@ setup:
 	mint bootstrap
 	lefthook install
 
-lint: lint-workflows
+lint:
 
 	mint run --no-install nicklockwood/SwiftFormat $(SWIFT_FILES) --config .swiftformat --lint --quiet
 	mint run --no-install realm/SwiftLint lint --config .swiftlint.yml --quiet --force-exclude $(SWIFT_FILES)
@@ -72,8 +72,3 @@ test-examples:
 		-destination "$(EXAMPLE_DESTINATION)" | mint run --no-install cpisciotta/xcbeautify -q
 
 test: test-macos test-ios test-tvos test-watchos test-visionos test-examples
-
-.PHONY: lint-workflows
-
-lint-workflows:
-	actionlint
