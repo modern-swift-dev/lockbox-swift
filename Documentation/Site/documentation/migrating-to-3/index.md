@@ -79,8 +79,6 @@ let baselines = URL.applicationSupportDirectory
 try? FileManager.default.removeItem(at: baselines)
 ```
 
-<a id="stored-internet-passwords"></a>
-
 ## Stored internet passwords
 
 Lockbox 3 maps some URLs to a different keychain identity, so a handle may no longer find an internet password saved by 2.x:
