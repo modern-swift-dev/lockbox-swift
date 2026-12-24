@@ -11,7 +11,7 @@ Migrating to Lockbox 3
 
 Lockbox 3 makes biometric credentials prompt on every use, makes them survive a change to the enrolled biometrics, and fixes several API and keychain-identity problems found in review. Most changes are caught by the compiler. A few change runtime behavior or which stored items a handle finds.
 
-Lockbox 3 requires Swift 6.3.
+Lockbox 3 requires Swift 6.4.
 
 ## Source changes
 
