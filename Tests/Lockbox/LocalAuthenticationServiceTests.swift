@@ -129,7 +129,7 @@
     /// Prompts until it's invalidated, without showing anything.
     private final class PromptingContext: LAContext, @unchecked Sendable {
         private let lock = NSLock()
-        private var reply: ((Bool, (any Error)?) -> Void)?
+        private var reply: ((Bool, any Error?) -> Void)?
         private var prompts = 0
 
         var isPrompting: Bool {
@@ -140,14 +140,14 @@
             lock.withLock { prompts }
         }
 
-        private func prompt(_ reply: @escaping (Bool, (any Error)?) -> Void) {
+        private func prompt(_ reply: @escaping (Bool, any Error?) -> Void) {
             lock.withLock {
                 prompts += 1
                 self.reply = reply
             }
         }
 
-        override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, (any Error)?) -> Void) {
+        override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, any Error?) -> Void) {
             prompt(reply)
         }
 
@@ -155,7 +155,7 @@
             _: SecAccessControl,
             operation _: LAAccessControlOperation,
             localizedReason _: String,
-            reply: @escaping (Bool, (any Error)?) -> Void
+            reply: @escaping (Bool, any Error?) -> Void
         ) {
             prompt(reply)
         }

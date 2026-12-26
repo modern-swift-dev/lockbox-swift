@@ -115,36 +115,36 @@
                 switch error.code {
                     case .biometryLockout,
                          .touchIDLockout:
-                        return .lockedOut
+                        .lockedOut
                     case .biometryNotAvailable,
                          .touchIDNotAvailable:
-                        return .unsupported
+                        .unsupported
                     case .biometryNotEnrolled,
                          .touchIDNotEnrolled,
                          .biometryNotPaired,
                          .passcodeNotSet:
-                        return .unconfigured
+                        .unconfigured
                     case .appCancel,
                          .userCancel,
                          .systemCancel:
-                        return .cancelled
+                        .cancelled
                     case .userFallback:
-                        return .userFallback
+                        .userFallback
                     case .invalidContext,
                          .authenticationFailed,
                          .invalidDimensions:
-                        return .failed
+                        .failed
                     case .notInteractive,
                          .biometryDisconnected:
-                        return .unavailable
+                        .unavailable
                     case .companionNotAvailable:
-                        return .unavailable
+                        .unavailable
                     #if !os(iOS)
                         case .watchNotAvailable:
-                            return .unavailable
+                            .unavailable
                     #endif
                     @unknown default:
-                        return .unknown
+                        .unknown
                 }
             }
         }

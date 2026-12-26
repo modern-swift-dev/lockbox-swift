@@ -24,9 +24,9 @@
                 /// - Returns: ``normal`` on the simulator; otherwise, `value`.
                 public static func adapt(_ value: SecurityMode = .highest) -> SecurityMode {
                     #if targetEnvironment(simulator)
-                        return .normal
+                        .normal
                     #else
-                        return value
+                        value
                     #endif
                 }
             }

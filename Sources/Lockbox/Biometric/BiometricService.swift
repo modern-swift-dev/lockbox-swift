@@ -152,7 +152,7 @@
                 account: String = "credentials",
                 accessGroup: String? = nil,
                 localAuthenticationService: any LocalAuthenticationServiceProtocol,
-                keychainOverride: (any BiometricCredentialStore)?
+                keychainOverride: any BiometricCredentialStore?
             ) {
                 self.service = service
                 self.account = account

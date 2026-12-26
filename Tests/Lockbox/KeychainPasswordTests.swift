@@ -144,7 +144,7 @@
             #expect(try password.getString() == nil)
         }
 
-        @Test(.requiresKeychain) func criteriaDeleteOfMissingItemStillThrowsItemNotFound() throws {
+        @Test(.requiresKeychain) func criteriaDeleteOfMissingItemStillThrowsItemNotFound() {
             let password = KeychainPassword.generic(service: testService, account: "missing_\(UUID().uuidString)")
 
             #expect(throws: KeychainError.itemNotFound) {

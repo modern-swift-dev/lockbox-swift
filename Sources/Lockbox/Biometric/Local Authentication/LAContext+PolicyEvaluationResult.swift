@@ -26,7 +26,7 @@
                 ///   - error: The evaluation error, if one occurred.
                 /// - Returns: A result preserving errors before mapping the authorization
                 ///   Boolean to ``success`` or ``failed``.
-                static func from(result: Bool, error: (any Error)?) -> PolicyEvaluationResult {
+                static func from(result: Bool, error: any Error?) -> PolicyEvaluationResult {
                     if let error {
                         return .underlying(error)
                     }
