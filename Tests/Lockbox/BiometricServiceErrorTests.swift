@@ -7,7 +7,7 @@
 
         @Suite(.serialized) struct BiometricServiceErrorTests {
 
-            @Test func underlyingCase() {
+            @Test func `underlying case`() {
                 let underlyingError = NSError(domain: "TestDomain", code: 123)
                 let error = BiometricServiceError.underlying(underlyingError)
                 if case let .underlying(wrapped) = error {
@@ -19,55 +19,55 @@
 
             // MARK: - isLockedOut Property Tests
 
-            @Test func isLockedOutReturnsTrueForLockedOut() {
+            @Test func `is locked out returns true for locked out`() {
                 let error = BiometricServiceError.lockedOut
                 #expect(error.isLockedOut == true)
             }
 
-            @Test func isLockedOutReturnsFalseForUnsupported() {
+            @Test func `is locked out returns false for unsupported`() {
                 let error = BiometricServiceError.unsupported
                 #expect(error.isLockedOut == false)
             }
 
-            @Test func isLockedOutReturnsFalseForUnconfigured() {
+            @Test func `is locked out returns false for unconfigured`() {
                 let error = BiometricServiceError.unconfigured
                 #expect(error.isLockedOut == false)
             }
 
-            @Test func isLockedOutReturnsFalseForFailed() {
+            @Test func `is locked out returns false for failed`() {
                 let error = BiometricServiceError.failed
                 #expect(error.isLockedOut == false)
             }
 
-            @Test func isLockedOutReturnsFalseForCancelled() {
+            @Test func `is locked out returns false for cancelled`() {
                 let error = BiometricServiceError.cancelled
                 #expect(error.isLockedOut == false)
             }
 
-            @Test func isLockedOutReturnsFalseForUnavailable() {
+            @Test func `is locked out returns false for unavailable`() {
                 let error = BiometricServiceError.unavailable
                 #expect(error.isLockedOut == false)
             }
 
-            @Test func isLockedOutReturnsFalseForUnknown() {
+            @Test func `is locked out returns false for unknown`() {
                 let error = BiometricServiceError.unknown
                 #expect(error.isLockedOut == false)
             }
 
-            @Test func isLockedOutReturnsFalseForUnderlying() {
+            @Test func `is locked out returns false for underlying`() {
                 let error = BiometricServiceError.underlying(NSError(domain: "Test", code: 0))
                 #expect(error.isLockedOut == false)
             }
 
             // MARK: - LAError Mapping Tests
 
-            @Test func fromLAErrorBiometryLockout() {
+            @Test func `from LAError biometry lockout`() {
                 let laError = LAError(.biometryLockout)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(error.isLockedOut == true)
             }
 
-            @Test func fromLAErrorBiometryNotAvailable() {
+            @Test func `from LAError biometry not available`() {
                 let laError = LAError(.biometryNotAvailable)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -76,7 +76,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorBiometryNotEnrolled() {
+            @Test func `from LAError biometry not enrolled`() {
                 let laError = LAError(.biometryNotEnrolled)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -85,7 +85,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorPasscodeNotSet() {
+            @Test func `from LAError passcode not set`() {
                 let laError = LAError(.passcodeNotSet)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -94,7 +94,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorUserCancel() {
+            @Test func `from LAError user cancel`() {
                 let laError = LAError(.userCancel)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -103,7 +103,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorAppCancel() {
+            @Test func `from LAError app cancel`() {
                 let laError = LAError(.appCancel)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -112,7 +112,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorSystemCancel() {
+            @Test func `from LAError system cancel`() {
                 let laError = LAError(.systemCancel)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -121,7 +121,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorUserFallback() {
+            @Test func `from LAError user fallback`() {
                 let laError = LAError(.userFallback)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -142,23 +142,23 @@
                 .unavailable,
                 .unknown
             ])
-            func everyCaseHasADescription(error: BiometricServiceError) throws {
+            func `every case has a description`(error: BiometricServiceError) throws {
                 let description = try #require(error.errorDescription)
                 #expect(!description.isEmpty)
                 #expect((error as NSError).localizedDescription == description)
             }
 
-            @Test func underlyingDescriptionComesFromWrappedError() {
+            @Test func `underlying description comes from wrapped error`() {
                 let wrapped = NSError(domain: "Test", code: 1, userInfo: [NSLocalizedDescriptionKey: "Disk full"])
                 let error: any Error = BiometricServiceError.underlying(wrapped)
                 #expect(error.localizedDescription == "Disk full")
             }
 
-            @Test func userFallbackIsNotLockedOut() {
+            @Test func `user fallback is not locked out`() {
                 #expect(!BiometricServiceError.userFallback.isLockedOut)
             }
 
-            @Test func fromLAErrorAuthenticationFailed() {
+            @Test func `from LAError authentication failed`() {
                 let laError = LAError(.authenticationFailed)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -167,7 +167,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorInvalidContext() {
+            @Test func `from LAError invalid context`() {
                 let laError = LAError(.invalidContext)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -176,7 +176,7 @@
                     }; return false })())
             }
 
-            @Test func fromLAErrorNotInteractive() {
+            @Test func `from LAError not interactive`() {
                 let laError = LAError(.notInteractive)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
@@ -186,7 +186,7 @@
             }
 
             #if !os(iOS)
-                @Test func fromLAErrorBiometryDisconnected() {
+                @Test func `from LAError biometry disconnected`() {
                     let laError = LAError(.biometryDisconnected)
                     let error = BiometricServiceError.from(error: laError)
                     #expect(({
@@ -195,7 +195,7 @@
                         }; return false })())
                 }
 
-                @Test func fromLAErrorBiometryNotPaired() {
+                @Test func `from LAError biometry not paired`() {
                     let laError = LAError(.biometryNotPaired)
                     let error = BiometricServiceError.from(error: laError)
                     #expect(({
@@ -204,7 +204,7 @@
                         }; return false })())
                 }
 
-                @Test func fromLAErrorInvalidDimensions() {
+                @Test func `from LAError invalid dimensions`() {
                     let laError = LAError(.invalidDimensions)
                     let error = BiometricServiceError.from(error: laError)
                     #expect(({
@@ -213,7 +213,7 @@
                         }; return false })())
                 }
 
-                @Test func fromLAErrorCompanionNotAvailable() {
+                @Test func `from LAError companion not available`() {
                     let laError = LAError(.companionNotAvailable)
                     let error = BiometricServiceError.from(error: laError)
                     #expect(({
@@ -225,7 +225,7 @@
 
             // MARK: - Generic Error Mapping Tests
 
-            @Test func fromGenericErrorReturnsUnderlying() {
+            @Test func `from generic error returns underlying`() {
                 let nsError = NSError(domain: "TestDomain", code: 999, userInfo: nil)
                 let error = BiometricServiceError.from(error: nsError)
                 if case let .underlying(wrapped) = error {
@@ -235,7 +235,7 @@
                 }
             }
 
-            @Test func fromLAErrorWrappedAsGenericError() {
+            @Test func `from LAError wrapped as generic error`() {
                 let laError = LAError(.biometryLockout)
                 let error = BiometricServiceError.from(error: laError as Error)
                 #expect(error.isLockedOut == true)

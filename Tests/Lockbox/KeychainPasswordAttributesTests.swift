@@ -14,7 +14,7 @@
             ))
         }
 
-        @Test func accessControlIsExcludedFromMatchingQuery() throws {
+        @Test func `access control is excluded from matching query`() throws {
             let password = KeychainPassword.generic(
                 service: "com.example.attributes",
                 account: "user",
@@ -26,7 +26,7 @@
             #expect(query[kSecAttrService as String] as? String == "com.example.attributes")
         }
 
-        @Test func accessControlIsAppliedOnCreateWithoutAccessibility() throws {
+        @Test func `access control is applied on create without accessibility`() throws {
             let password = KeychainPassword.generic(
                 service: "com.example.attributes",
                 account: "user",
@@ -39,7 +39,7 @@
             #expect(query[kSecAttrAccount as String] as? String == "user")
         }
 
-        @Test func accessControlIsIncludedInUpdateAttributes() throws {
+        @Test func `access control is included in update attributes`() throws {
             let accessControl = try makeAccessControl()
             let password = KeychainPassword.generic(
                 service: "com.example.attributes",
@@ -54,7 +54,7 @@
             #expect(attributes[kSecValueData as String] as? Data == data)
         }
 
-        @Test func accessibilityIsAppliedOnCreateAndUpdateWithoutAccessControl() throws {
+        @Test func `accessibility is applied on create and update without access control`() throws {
             let password = KeychainPassword.generic(
                 service: "com.example.attributes",
                 account: "user",
@@ -74,7 +74,7 @@
             }
         }
 
-        @Test func writeAttributesAreExcludedFromMatchingQuery() throws {
+        @Test func `write attributes are excluded from matching query`() throws {
             let password = KeychainPassword.generic(
                 service: "com.example.attributes",
                 account: "user",
@@ -91,7 +91,7 @@
             #expect(query[kSecAttrDescription as String] == nil)
         }
 
-        @Test func writeAttributesAreAppliedOnCreateAndUpdate() throws {
+        @Test func `write attributes are applied on create and update`() throws {
             let url = try #require(URL(string: "https://example.com/login"))
             let password = KeychainPassword.internet(
                 url: url,
@@ -114,7 +114,7 @@
             }
         }
 
-        @Test func internetAccessControlIsAppliedOnCreateAndUpdate() throws {
+        @Test func `internet access control is applied on create and update`() throws {
             let url = try #require(URL(string: "https://example.com/login"))
             let accessControl = try makeAccessControl()
             let password = KeychainPassword.internet(
@@ -133,7 +133,7 @@
             }
         }
 
-        @Test func publicInitializerKeepsCriteriaAndAttributes() throws {
+        @Test func `public initializer keeps criteria and attributes`() throws {
             let password = KeychainPassword(
                 criteria: [.securityClass(.genericPassword), .service("com.example.init"), .account("user")],
                 attributes: [.accessible(.afterFirstUnlock)]
@@ -146,7 +146,7 @@
             #expect(createQuery[kSecAttrAccessible as String] as? String == kSecAttrAccessibleAfterFirstUnlock as String)
         }
 
-        @Test func internetPasswordHasNoServiceAttribute() throws {
+        @Test func `internet password has no service attribute`() throws {
             let url = try #require(URL(string: "https://example.com"))
             let withDomain = KeychainPassword.internet(url: url, securityDomain: "realm", account: "user")
             let withoutDomain = KeychainPassword.internet(url: url, account: "user")
@@ -159,7 +159,7 @@
             #expect(plainQuery[kSecAttrSecurityDomain as String] as? String == "")
         }
 
-        @Test func dataProtectionKeychainIsOptIn() throws {
+        @Test func `data protection keychain is opt in`() throws {
             let url = try #require(URL(string: "https://example.com"))
             let defaults = [
                 KeychainPassword.generic(service: "com.example.dp", account: "user"),
@@ -180,7 +180,7 @@
             }
         }
 
-        @Test func handleWithoutAttributesCreatesWithCriteriaOnly() {
+        @Test func `handle without attributes creates with criteria only`() {
             let password = KeychainPassword.generic(service: "com.example.attributes", account: "user")
 
             #expect(password.attributes.isEmpty)

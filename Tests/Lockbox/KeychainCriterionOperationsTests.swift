@@ -14,7 +14,7 @@
             try? criteria.delete()
         }
 
-        @Test(.requiresKeychain) func createAndRetrieve() throws {
+        @Test(.requiresKeychain) func `create and retrieve`() throws {
             let account = "create_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -34,7 +34,7 @@
             #expect(record?.account == account)
         }
 
-        @Test(.requiresKeychain) func existsReturnsTrueWhenItemExists() throws {
+        @Test(.requiresKeychain) func `exists returns true when item exists`() throws {
             let account = "exists_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -51,7 +51,7 @@
             #expect(exists == true)
         }
 
-        @Test(.requiresKeychain) func existsReturnsFalseWhenItemNotExists() throws {
+        @Test(.requiresKeychain) func `exists returns false when item not exists`() throws {
             let account = "notexists_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -63,7 +63,7 @@
             #expect(exists == false)
         }
 
-        @Test(.requiresKeychain) func updateExistingItem() throws {
+        @Test(.requiresKeychain) func `update existing item`() throws {
             let account = "update_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -83,7 +83,7 @@
             #expect(record?.data == updatedData)
         }
 
-        @Test(.requiresKeychain) func deleteItem() throws {
+        @Test(.requiresKeychain) func `delete item`() throws {
             let account = "delete_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -99,7 +99,7 @@
             #expect(exists == false)
         }
 
-        @Test(.requiresKeychain) func createOrUpdateCreatesNewItem() throws {
+        @Test(.requiresKeychain) func `create or update creates new item`() throws {
             let account = "createOrUpdate_new_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -116,7 +116,7 @@
             #expect(record?.data == testData)
         }
 
-        @Test(.requiresKeychain) func createOrUpdateUpdatesExistingItem() throws {
+        @Test(.requiresKeychain) func `create or update updates existing item`() throws {
             let account = "createOrUpdate_existing_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
@@ -136,7 +136,7 @@
             #expect(record?.data == updatedData)
         }
 
-        @Test(.requiresKeychain) func createDuplicateThrowsError() throws {
+        @Test(.requiresKeychain) func `create duplicate throws error`() throws {
             let account = "duplicate_\(UUID().uuidString)"
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),

@@ -23,7 +23,7 @@
                 try JSONEncoder().encode(BiometricService.Credentials(username: username, password: password))
             }
 
-            @Test func propertiesReflectLocalAuthenticationService() {
+            @Test func `properties reflect local authentication service`() {
                 let localAuthentication = MockLocalAuthenticationService(
                     supportedType: .faceID,
                     isConfigured: true
@@ -35,7 +35,7 @@
                 #expect(service.isProperlyConfigured)
             }
 
-            @Test func unsupportedDeviceThrowsBeforeEvaluatingAuthentication() async {
+            @Test func `unsupported device throws before evaluating authentication`() async {
                 let localAuthentication = MockLocalAuthenticationService(
                     supportedType: .none,
                     isConfigured: true
@@ -50,7 +50,7 @@
                 }
             }
 
-            @Test func unconfiguredDeviceThrowsBeforeEvaluatingAuthentication() async {
+            @Test func `unconfigured device throws before evaluating authentication`() async {
                 let localAuthentication = MockLocalAuthenticationService(
                     supportedType: .faceID,
                     isConfigured: false
@@ -73,7 +73,7 @@
                 // The device has Face ID, so the user denied the app access to it.
                 (.biometryNotAvailable, .unavailable)
             ])
-            func unavailableBiometricsReportTheReason(code: LAError.Code, expected: BiometricServiceError) async throws {
+            func `unavailable biometrics report the reason`(code: LAError.Code, expected: BiometricServiceError) async throws {
                 let authentication = MockLocalAuthenticationService(isConfigured: false, availabilityError: LAError(code))
                 let service = makeService(authentication: authentication)
 
@@ -88,7 +88,7 @@
                 #expect(authentication.evaluationCount == 0)
             }
 
-            @Test func printingCredentialsHidesThePassword() {
+            @Test func `printing credentials hides the password`() {
                 let credentials = BiometricService.Credentials(username: "user", password: "hunter2")
                 var dumped = ""
                 dump(credentials, to: &dumped)
@@ -99,7 +99,7 @@
                 }
             }
 
-            @Test func missingCredentialsThrowNoCredentialsBeforeAuthentication() async {
+            @Test func `missing credentials throw no credentials before authentication`() async {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -116,7 +116,7 @@
                 }
             }
 
-            @Test func credentialsRemovedDuringAuthenticationThrowNoCredentials() async {
+            @Test func `credentials removed during authentication throw no credentials`() async {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(
                     authentication: authentication,
@@ -135,7 +135,7 @@
                 }
             }
 
-            @Test func hasCredentialsReflectsStore() async throws {
+            @Test func `has credentials reflects store`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -147,7 +147,7 @@
                 #expect(await !service.hasCredentials)
             }
 
-            @Test func attributeQueryCannotRequestSecretsOrPresentAuthentication() throws {
+            @Test func `attribute query cannot request secrets or present authentication`() throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let store = KeychainBiometricCredentialStore(
                     password: .generic(service: "BiometricServiceTests", account: "credentials"),
@@ -165,7 +165,7 @@
                 #expect(context !== authentication.context)
             }
 
-            @Test func credentialsAreDeviceOnlyInTheirAccessGroup() throws {
+            @Test func `credentials are device only in their access group`() throws {
                 let service = BiometricService(
                     service: "BiometricServiceTests",
                     accessGroup: "group.example",
@@ -180,7 +180,7 @@
                 #expect(store.attributeQuery[kSecAttrAccessGroup as String] as? String == "group.example")
             }
 
-            @Test func credentialsUseTheDataProtectionKeychain() throws {
+            @Test func `credentials use the data protection keychain`() throws {
                 let service = makeService(authentication: MockLocalAuthenticationService(result: .success))
                 let store = try #require(service.keychain as? KeychainBiometricCredentialStore)
 
@@ -190,7 +190,7 @@
                 #expect(createQuery[kSecAttrAccessControl as String] != nil)
             }
 
-            @Test func cancellationIsReportedWithoutReadingCredentials() async throws {
+            @Test func `cancellation is reported without reading credentials`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .underlying(LAError(.userCancel)))
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -208,7 +208,7 @@
                 }
             }
 
-            @Test func lockoutKeepsStoredCredentials() async throws {
+            @Test func `lockout keeps stored credentials`() async throws {
                 let lockedOut = MockLocalAuthenticationService(result: .underlying(LAError(.biometryLockout)))
                 let keychain = try MockBiometricCredentialStore(
                     authentication: lockedOut,
@@ -228,7 +228,7 @@
                 #expect(await service.hasCredentials)
             }
 
-            @Test func retrieveReturnsTheSavedCredentials() async throws {
+            @Test func `retrieve returns the saved credentials`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let service: any BiometricServiceProtocol = makeService(
                     authentication: authentication,
@@ -240,7 +240,7 @@
                 #expect(try await service.retrieve() == .init(username: "person@example.com", password: "secret"))
             }
 
-            @Test func keychainAccessRunsOffTheMainThread() async throws {
+            @Test func `keychain access runs off the main thread`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -263,7 +263,7 @@
                 #expect(keychain.mainThreadAccessCount == 0)
             }
 
-            @Test func saveRecordsTheBiometricStateWithTheItem() async throws {
+            @Test func `save records the biometric state with the item`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success, biometricState: Data([7]))
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
 
@@ -274,7 +274,7 @@
                 #expect(keychain.operations == [.remove, .add(afterEvaluations: 1)])
             }
 
-            @Test func saveOverAnExistingItemDeletesThenAdds() async throws {
+            @Test func `save over an existing item deletes then adds`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -289,7 +289,7 @@
                 #expect(try await service.retrieve() == .init(username: "user", password: "new"))
             }
 
-            @Test func forgetRemovesCredentials() async throws {
+            @Test func `forget removes credentials`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -301,7 +301,7 @@
                 #expect(keychain.storedItem() == .missing)
             }
 
-            @Test func failedAddIsReported() async {
+            @Test func `failed add is reported`() async {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication, failsAdds: true)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -314,7 +314,7 @@
                 #expect(authentication.context !== authentication.evaluatedContexts.last)
             }
 
-            @Test func rejectedAuthenticationDoesNotTouchTheKeychain() async throws {
+            @Test func `rejected authentication does not touch the keychain`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .failed)
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -327,7 +327,7 @@
                 #expect(keychain.operations.isEmpty)
             }
 
-            @Test func storedItemReadsTheRecordedBiometricState() {
+            @Test func `stored item reads the recorded biometric state`() {
                 let state = [kSecAttrGeneric as String: Data([1])]
                 #expect(KeychainBiometricCredentialStore.storedItem(status: errSecSuccess, attributes: state)
                     == .stored(biometricState: Data([1])))
@@ -340,7 +340,7 @@
                     == .failed(.missingEntitlement))
             }
 
-            @Test func retrieveReportsAKeychainErrorBeforePrompting() async {
+            @Test func `retrieve reports a keychain error before prompting`() async {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(
                     authentication: authentication,
@@ -359,7 +359,7 @@
                 }
             }
 
-            @Test func addQueryRecordsTheBiometricStateWithTheProtectedData() throws {
+            @Test func `add query records the biometric state with the protected data`() throws {
                 let service = makeService(authentication: MockLocalAuthenticationService(result: .success))
                 let store = try #require(service.keychain as? KeychainBiometricCredentialStore)
 
@@ -372,7 +372,7 @@
                 #expect(query[kSecAttrAccount as String] as? String == "credentials")
             }
 
-            @Test func changedBiometricsAreReportedBeforePrompting() async throws {
+            @Test func `changed biometrics are reported before prompting`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success, biometricState: Data([2]))
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -392,7 +392,7 @@
                 }
             }
 
-            @Test func saveReplacesCredentialsInvalidatedByABiometricChange() async throws {
+            @Test func `save replaces credentials invalidated by a biometric change`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success, biometricState: Data([2]))
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -408,7 +408,7 @@
                 #expect(try await service.retrieve() == .init(username: "user", password: "new"))
             }
 
-            @Test func saveWithoutABiometricStateKeepsTheExistingItem() async throws {
+            @Test func `save without a biometric state keeps the existing item`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success, biometricState: nil)
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -439,7 +439,7 @@
                 (.locked, Data([1]), true),
                 (.failed(.missingEntitlement), Data([1]), false)
             ] as [(StoredBiometricItem, Data?, Bool)])
-            func hasCredentialsAgreesWithRetrieve(item: StoredBiometricItem, currentState: Data?, expected: Bool) async {
+            func `has credentials agrees with retrieve`(item: StoredBiometricItem, currentState: Data?, expected: Bool) async {
                 let authentication = MockLocalAuthenticationService(result: .success, biometricState: currentState)
                 let keychain = MockBiometricCredentialStore(authentication: authentication, storedItemOverride: item)
                 let service = makeService(authentication: authentication, keychain: keychain)
@@ -449,7 +449,7 @@
                 #expect((authentication.evaluationCount == 1) == expected)
             }
 
-            @Test func everyRetrieveAuthenticatesWithAFreshContext() async throws {
+            @Test func `every retrieve authenticates with a fresh context`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -477,7 +477,7 @@
                 .failed,
                 .underlying(LAError(.userCancel))
             ])
-            func noAuthenticatedContextOutlivesAnOperation(result: LAContext.PolicyEvaluationResult) async throws {
+            func `no authenticated context outlives an operation`(result: LAContext.PolicyEvaluationResult) async throws {
                 let authentication = MockLocalAuthenticationService(result: result)
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -498,7 +498,7 @@
                 #expect(authentication.context !== saveContext)
             }
 
-            @Test(.timeLimit(.minutes(1))) func overlappingCallsRunOneAtATime() async throws {
+            @Test(.timeLimit(.minutes(1))) func `overlapping calls run one at a time`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success, holdsEvaluations: true)
                 let keychain = MockBiometricCredentialStore(authentication: authentication)
                 let service = makeService(authentication: authentication, keychain: keychain)

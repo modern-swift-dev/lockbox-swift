@@ -15,7 +15,7 @@
             try? password.remove()
         }
 
-        @Test func genericPasswordCreation() throws {
+        @Test func `generic password creation`() throws {
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 
@@ -27,7 +27,7 @@
             #expect(query[kSecAttrAccount as String] as? String == account)
         }
 
-        @Test func genericPasswordWithAccessGroup() throws {
+        @Test func `generic password with access group`() throws {
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.generic(
                 service: testService,
@@ -39,7 +39,7 @@
             #expect(query[kSecAttrAccessGroup as String] as? String == "group.com.test")
         }
 
-        @Test func genericPasswordWithSynchronizable() throws {
+        @Test func `generic password with synchronizable`() throws {
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.generic(
                 service: testService,
@@ -52,7 +52,7 @@
             #expect(syncValue)
         }
 
-        @Test(.requiresKeychain) func setAndGetString() throws {
+        @Test(.requiresKeychain) func `set and get string`() throws {
             let account = "test_string_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 
@@ -64,7 +64,7 @@
             #expect(retrieved == "mySecretPassword")
         }
 
-        @Test(.requiresKeychain) func setAndGetData() throws {
+        @Test(.requiresKeychain) func `set and get data`() throws {
             let account = "test_data_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 
@@ -77,7 +77,7 @@
             #expect(retrieved == testData)
         }
 
-        @Test(.requiresKeychain) func updateExistingString() throws {
+        @Test(.requiresKeychain) func `update existing string`() throws {
             let account = "test_update_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 
@@ -90,7 +90,7 @@
             #expect(retrieved == "updatedPassword")
         }
 
-        @Test(.requiresKeychain) func removePassword() throws {
+        @Test(.requiresKeychain) func `remove password`() throws {
             let account = "test_remove_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 
@@ -101,7 +101,7 @@
             #expect(retrieved == nil)
         }
 
-        @Test(.requiresKeychain) func writeAttributesAreStoredAndReplacedOnUpdate() throws {
+        @Test(.requiresKeychain) func `write attributes are stored and replaced on update`() throws {
             let account = "test_attributes_\(UUID().uuidString)"
             defer { cleanup(service: testService, account: account) }
 
@@ -132,7 +132,7 @@
             #expect(try first.getString() == "second")
         }
 
-        @Test(.requiresKeychain) func removeMissingItemSucceeds() throws {
+        @Test(.requiresKeychain) func `remove missing item succeeds`() throws {
             let account = "missing_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 
@@ -144,7 +144,7 @@
             #expect(try password.getString() == nil)
         }
 
-        @Test(.requiresKeychain) func criteriaDeleteOfMissingItemStillThrowsItemNotFound() {
+        @Test(.requiresKeychain) func `criteria delete of missing item still throws item not found`() {
             let password = KeychainPassword.generic(service: testService, account: "missing_\(UUID().uuidString)")
 
             #expect(throws: KeychainError.itemNotFound) {
@@ -153,7 +153,7 @@
         }
 
         @Test(.requiresKeychain, arguments: ["", "héllo wörld 🔐", "line\nbreak\u{0}nul"])
-        func stringRoundTripsAsUTF8(value: String) throws {
+        func `string round trips as UTF-8`(value: String) throws {
             let account = "utf8_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
             defer { cleanup(service: testService, account: account) }
@@ -164,7 +164,7 @@
             #expect(try password.getData() == Data(value.utf8))
         }
 
-        @Test(.requiresKeychain) func getStringThrowsInvalidUTF8WhenDataIsNotUTF8() throws {
+        @Test(.requiresKeychain) func `get string throws invalid UTF-8 when data is not UTF-8`() throws {
             let account = "invalid_utf8_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
             defer { cleanup(service: testService, account: account) }
@@ -183,7 +183,7 @@
             #expect(try password.getData() == Data([0xFF, 0xFE]))
         }
 
-        @Test(.requiresKeychain) func getStringReturnsNilWhenNotExists() throws {
+        @Test(.requiresKeychain) func `get string returns nil when not exists`() throws {
             let account = "nonexistent_\(UUID().uuidString)"
             let password = KeychainPassword.generic(service: testService, account: account)
 

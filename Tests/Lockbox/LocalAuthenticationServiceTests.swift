@@ -6,7 +6,7 @@
 
     @Suite(.serialized) struct LocalAuthenticationServiceTests {
 
-        @Test func configurationMatchesContextBeforeAndAfterInvalidation() {
+        @Test func `configuration matches context before and after invalidation`() {
             let service = LocalAuthenticationService(reason: "Test biometric availability")
             let policy = LAPolicy.deviceOwnerAuthenticationWithBiometrics
             let available = service.context.canEvaluatePolicy(policy, error: nil)
@@ -19,7 +19,7 @@
             #expect(service.context.canEvaluatePolicy(policy, error: nil) == available)
         }
 
-        @Test func availabilityErrorIsTheOneLocalAuthenticationReports() {
+        @Test func `availability error is the one local authentication reports`() {
             let service = LocalAuthenticationService(reason: "Test biometric availability")
             let policy = LAPolicy.deviceOwnerAuthenticationWithBiometrics
             var error: NSError?
@@ -29,12 +29,12 @@
             #expect(service.availabilityError(for: policy)?.errorCode == error?.code)
         }
 
-        @Test func availabilityErrorDefaultsToNotEnrolled() {
+        @Test func `availability error defaults to not enrolled`() {
             let service = ContextOnlyAuthenticationService(context: LAContext())
             #expect(service.availabilityError(for: .deviceOwnerAuthentication)?.code == .biometryNotEnrolled)
         }
 
-        @Test func invalidateReplacesContextWithSameConfiguration() {
+        @Test func `invalidate replaces context with same configuration`() {
             let service = LocalAuthenticationService(reason: "Unlock", fallbackTitle: "Use Password", cancelTitle: "Not Now")
             let previous = service.context
 
@@ -48,7 +48,7 @@
             #expect(service.context === replacement)
         }
 
-        @Test func invalidatedContextReportsInvalidContext() {
+        @Test func `invalidated context reports invalid context`() {
             let service = LocalAuthenticationService(reason: "Unlock")
             let previous = service.context
 
@@ -59,7 +59,7 @@
             #expect(error?.code == LAError.Code.invalidContext.rawValue)
         }
 
-        @Test func biometricStateChecksTheBiometricPolicyFirst() {
+        @Test func `biometric state checks the biometric policy first`() {
             let context = PolicyCheckRecordingContext()
             let service = ContextOnlyAuthenticationService(context: context)
 
@@ -68,7 +68,7 @@
         }
 
         @Test(.timeLimit(.minutes(1)), arguments: [LAContext.SecurityMode.highest, .normal])
-        func cancellingTheTaskDismissesThePrompt(mode: LAContext.SecurityMode) async throws {
+        func `cancelling the task dismisses the prompt`(mode: LAContext.SecurityMode) async throws {
             let service = LocalAuthenticationService(reason: "Unlock", mode: mode, createContext: { PromptingContext() })
             let prompting = try #require(service.context as? PromptingContext)
             let accessControl = try #require(SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlocked, [], nil))
@@ -87,7 +87,7 @@
             #expect(service.context !== prompting)
         }
 
-        @Test func cancelledTaskDoesNotPrompt() async throws {
+        @Test func `cancelled task does not prompt`() async throws {
             let service = LocalAuthenticationService(reason: "Unlock", createContext: { PromptingContext() })
             let context = try #require(service.context as? PromptingContext)
 
@@ -106,7 +106,7 @@
         }
 
         #if !targetEnvironment(simulator)
-            @Test func supportedTypeIsInitializedOnFirstAccess() {
+            @Test func `supported type is initialized on first access`() {
                 let service = LocalAuthenticationService(reason: "Test biometric availability")
                 let initialType = service.supportedType
                 _ = service.context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)

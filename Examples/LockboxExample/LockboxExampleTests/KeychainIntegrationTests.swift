@@ -17,7 +17,7 @@ import Testing
         }
     }
 
-    @Test func genericPasswordRoundTrip() throws {
+    @Test func `generic password round trip`() throws {
         let password = KeychainPassword.generic(service: service, account: "user")
         defer { cleanUp(password) }
 
@@ -41,7 +41,7 @@ import Testing
         return (result as? [String: Any])?[kSecAttrAccessible as String] as? String
     }
 
-    @Test func accessibilityAndMetadataChangeOnUpdate() throws {
+    @Test func `accessibility and metadata change on update`() throws {
         let first = KeychainPassword.generic(
             service: service,
             account: "attributes",
@@ -68,7 +68,7 @@ import Testing
         #expect(try storedAccessibility(of: second) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
     }
 
-    @Test func accessControlledItemCanBeUpdated() throws {
+    @Test func `access controlled item can be updated`() throws {
         let accessControl = try #require(SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
@@ -89,7 +89,7 @@ import Testing
         #expect(try storedAccessibility(of: password) == kSecAttrAccessibleWhenUnlockedThisDeviceOnly as String)
     }
 
-    @Test func protectionChangesOnUpdate() throws {
+    @Test func `protection changes on update`() throws {
         let afterFirstUnlock = try #require(SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -131,7 +131,7 @@ import Testing
     }
 
     /// Documents why `KeychainPassword.Protection` allows only one kind of protection.
-    @Test func keychainRejectsAccessibilityWithAccessControl() throws {
+    @Test func `keychain rejects accessibility with access control`() throws {
         let accessControl = try #require(SecAccessControlCreateWithFlags(
             nil,
             kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
@@ -154,7 +154,7 @@ import Testing
         #expect(SecItemUpdate(password.criteria.query, update) == errSecParam)
     }
 
-    @Test func dataProtectionKeychainOptionWorksOnIOS() throws {
+    @Test func `data protection keychain option works on iOS`() throws {
         let password = KeychainPassword.generic(service: service, account: "data-protection", useDataProtectionKeychain: true)
         let plain = KeychainPassword.generic(service: service, account: "data-protection")
         defer { cleanUp(password) }
@@ -166,7 +166,7 @@ import Testing
         #expect(try plain.getString() == "secret")
     }
 
-    @Test func internetPasswordRoundTrip() throws {
+    @Test func `internet password round trip`() throws {
         let url = try #require(URL(string: "https://api.example.com/login"))
         let password = KeychainPassword.internet(url: url, securityDomain: service, account: "user")
         defer { cleanUp(password) }
@@ -183,7 +183,7 @@ import Testing
         ("sftp", "https", nil),
         ("sftp", "ftp", nil)
     ] as [(String, String, String?)])
-    func internetPasswordTargetsOnlyItsOwnItem(scheme: String, otherScheme: String, otherDomain: String?) throws {
+    func `internet password targets only its own item`(scheme: String, otherScheme: String, otherDomain: String?) throws {
         let host = "\(UUID().uuidString.lowercased()).invalid"
         let handle = KeychainPassword.internet(url: try #require(URL(string: "\(scheme)://\(host)/p")), account: "user")
         let other = KeychainPassword.internet(
@@ -210,7 +210,7 @@ import Testing
         ("ftp", [.urlScheme(.ftp)]),
         ("sftp", [])
     ] as [(String, [KeychainCriterion])])
-    func internetPasswordFindsItemsCreatedWithoutTheMissingAttributes(scheme: String, stored: [KeychainCriterion]) throws {
+    func `internet password finds items created without the missing attributes`(scheme: String, stored: [KeychainCriterion]) throws {
         let host = "\(UUID().uuidString.lowercased()).invalid"
         let earlier: [KeychainCriterion] = [
             .securityClass(.internetPassword), .account("user"), .urlHost(host), .urlPath("/p"), .urlAuthenticationType(.default)
@@ -226,7 +226,7 @@ import Testing
     }
 
     /// A URL without a host must not match items that have one.
-    @Test func internetPasswordWithoutHostTargetsOnlyItemsWithoutHost() throws {
+    @Test func `internet password without host targets only items without host`() throws {
         let path = "/\(service)"
         let hostless = KeychainPassword.internet(url: try #require(URL(string: "custom:\(path)")), account: "user")
         let hosted = KeychainPassword.internet(url: try #require(URL(string: "custom://example.invalid\(path)")), account: "user")
@@ -239,7 +239,7 @@ import Testing
         #expect(try hosted.getString() == "hosted")
     }
 
-    @Test func findAllReturnsDeviceOnlyAndSynchronizableItems() throws {
+    @Test func `find all returns device only and synchronizable items`() throws {
         let local = KeychainPassword.generic(service: service, account: "local", synchronizable: false)
         let synced = KeychainPassword.generic(service: service, account: "synced", synchronizable: true)
         defer { cleanUp(local, synced) }
@@ -252,7 +252,7 @@ import Testing
         #expect(values == ["local", "synced"])
     }
 
-    @Test func duplicateCreateThrowsTypedError() throws {
+    @Test func `duplicate create throws typed error`() throws {
         let password = KeychainPassword.generic(service: service, account: "duplicate")
         defer { cleanUp(password) }
 

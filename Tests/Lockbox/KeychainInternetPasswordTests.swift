@@ -9,7 +9,7 @@
     @Suite(.serialized) struct KeychainInternetPasswordTests {
 
         @Test(.requiresKeychain, arguments: [KeychainCriterion.InternetProtocol.ftp, .other(kSecAttrProtocolIMAP as String)])
-        func listedHandleReadsUpdatesAndDeletesOriginalItem(internetProtocol: KeychainCriterion.InternetProtocol) throws {
+        func `listed handle reads updates and deletes original item`(internetProtocol: KeychainCriterion.InternetProtocol) throws {
             let service = "LockboxTests.enumeration.\(UUID().uuidString)"
             let account = UUID().uuidString
             let criteria: [KeychainCriterion] = [
@@ -43,7 +43,7 @@
             try? password.remove()
         }
 
-        @Test func internetPasswordCreationWithHTTPS() throws {
+        @Test func `internet password creation with HTTPS`() throws {
             let url = try #require(URL(string: "https://api.example.com/auth"))
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -62,7 +62,7 @@
             #expect(query[kSecAttrPath as String] as? String == "/auth")
         }
 
-        @Test func internetPasswordCreationWithHTTP() throws {
+        @Test func `internet password creation with HTTP`() throws {
             let url = try #require(URL(string: "http://example.com/login"))
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -72,7 +72,7 @@
             #expect((query[kSecAttrPort as String] as? NSNumber)?.intValue == 80)
         }
 
-        @Test func internetPasswordCreationWithCustomPort() throws {
+        @Test func `internet password creation with custom port`() throws {
             let url = try #require(URL(string: "https://api.example.com:8443/auth"))
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -81,7 +81,7 @@
             #expect((query[kSecAttrPort as String] as? NSNumber)?.intValue == 8443)
         }
 
-        @Test func internetPasswordCreationWithNilSchemeDefaultsToHTTPS() throws {
+        @Test func `internet password creation with nil scheme defaults to HTTPS`() throws {
             var components = URLComponents()
             components.host = "api.example.com"
             components.path = "/auth"
@@ -96,7 +96,7 @@
             #expect(query[kSecAttrPath as String] as? String == "/auth")
         }
 
-        @Test func internetPasswordCreationWithRootPathUsesSlash() throws {
+        @Test func `internet password creation with root path uses slash`() throws {
             let url = try #require(URL(string: "https://api.example.com"))
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -105,7 +105,7 @@
             #expect(query[kSecAttrPath as String] as? String == "/")
         }
 
-        @Test func internetPasswordCreationWithUnknownSchemeMatchesNoProtocolAndPort() throws {
+        @Test func `internet password creation with unknown scheme matches no protocol and port`() throws {
             let url = try #require(URL(string: "custom://api.example.com/auth"))
             let account = "test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(
@@ -124,7 +124,7 @@
         }
 
         #if canImport(LocalAuthentication) && !os(tvOS)
-            @Test func internetPasswordCreationWithSecurityOptionsAddsQueryKeys() throws {
+            @Test func `internet password creation with security options adds query keys`() throws {
                 let url = try #require(URL(string: "https://api.example.com/auth"))
                 let account = "test_\(UUID().uuidString)"
                 let accessGroup = "ABC123.com.example.shared"
@@ -158,7 +158,7 @@
             }
         #endif
 
-        @Test(.requiresKeychain) func internetPasswordSetAndGet() throws {
+        @Test(.requiresKeychain) func `internet password set and get`() throws {
             let url = try #require(URL(string: "https://api.test.com/auth"))
             let account = "inet_test_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -171,7 +171,7 @@
             #expect(retrieved == "myInternetPassword")
         }
 
-        @Test(.requiresKeychain) func internetPasswordUpdate() throws {
+        @Test(.requiresKeychain) func `internet password update`() throws {
             let url = try #require(URL(string: "https://api.test.com/auth"))
             let account = "inet_update_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -185,7 +185,7 @@
             #expect(retrieved == "updated")
         }
 
-        @Test(.requiresKeychain) func internetPasswordRemove() throws {
+        @Test(.requiresKeychain) func `internet password remove`() throws {
             let url = try #require(URL(string: "https://api.test.com/auth"))
             let account = "inet_remove_\(UUID().uuidString)"
             let password = KeychainPassword.internet(url: url, securityDomain: testDomain, account: account)
@@ -204,7 +204,7 @@
             ("sftp", "https", nil),
             ("sftp", "ftp", nil)
         ] as [(String, String, String?)])
-        func handleTargetsOnlyItsOwnItem(scheme: String, otherScheme: String, otherDomain: String?) throws {
+        func `handle targets only its own item`(scheme: String, otherScheme: String, otherDomain: String?) throws {
             let host = "\(UUID().uuidString.lowercased()).invalid"
             let handle = KeychainPassword.internet(url: try #require(URL(string: "\(scheme)://\(host)/p")), account: "user")
             let other = KeychainPassword.internet(
@@ -230,7 +230,7 @@
 
         /// Earlier versions created items without the attributes the URL lacks.
         @Test(.requiresKeychain, arguments: ["https", "ftp", "sftp"])
-        func handleFindsItemsCreatedWithoutTheMissingAttributes(scheme: String) throws {
+        func `handle finds items created without the missing attributes`(scheme: String) throws {
             let host = "\(UUID().uuidString.lowercased()).invalid"
             var earlier: [KeychainCriterion] = [
                 .securityClass(.internetPassword), .account("user"), .urlHost(host), .urlPath("/p"), .urlAuthenticationType(.default)
@@ -250,7 +250,7 @@
         }
 
         /// A URL without a host, such as `mailto:`, must not match items that have one.
-        @Test(.requiresKeychain) func handleWithoutHostTargetsOnlyItemsWithoutHost() throws {
+        @Test(.requiresKeychain) func `handle without host targets only items without host`() throws {
             let account = UUID().uuidString
             let path = "/\(account)"
             let hostless = KeychainPassword.internet(url: try #require(URL(string: "custom:\(path)")), account: account)

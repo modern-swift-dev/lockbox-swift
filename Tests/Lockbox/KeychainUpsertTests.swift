@@ -5,7 +5,7 @@
     import Testing
 
     struct KeychainUpsertTests {
-        @Test func successfulCreationDoesNotUpdate() throws {
+        @Test func `successful creation does not update`() throws {
             var creates = 0
             var updates = 0
             try [KeychainCriterion].upsert(create: { creates += 1 }, update: { updates += 1 })
@@ -13,7 +13,7 @@
             #expect(updates == 0)
         }
 
-        @Test func concurrentInsertionRecoversByUpdating() throws {
+        @Test func `concurrent insertion recovers by updating`() throws {
             var updates = 0
             try [KeychainCriterion].upsert(
                 create: { () throws(KeychainError) in
@@ -25,7 +25,7 @@
             #expect(updates == 1)
         }
 
-        @Test func nonDuplicateCreationErrorDoesNotUpdate() {
+        @Test func `non duplicate creation error does not update`() {
             var updates = 0
             do {
                 try [KeychainCriterion].upsert(
@@ -40,7 +40,7 @@
             }
         }
 
-        @Test func updateErrorAfterDuplicateIsPreserved() {
+        @Test func `update error after duplicate is preserved`() {
             do {
                 try [KeychainCriterion].upsert(
                     create: { () throws(KeychainError) in throw .duplicateItem },
@@ -53,7 +53,7 @@
             }
         }
 
-        @Test func keychainOperationsThrowKeychainErrorStatically() {
+        @Test func `keychain operations throw keychain error statically`() {
             let password = KeychainPassword(criteria: [.securityClass(.genericPassword), .service("typed"), .account("typed")])
             let criteria = password.criteria
             // These assignments compile only when the operations use typed throws.

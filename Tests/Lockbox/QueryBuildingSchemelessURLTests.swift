@@ -88,12 +88,12 @@
         }
 
         @Test(arguments: schemeless)
-        func schemelessInputIsMappedAsHTTPS(expected: Expected) throws {
+        func `schemeless input is mapped as HTTPS`(expected: Expected) throws {
             try check(expected)
         }
 
         @Test(arguments: unchanged)
-        func inputWithASchemeMapsAsBefore(expected: Expected) throws {
+        func `input with a scheme maps as before`(expected: Expected) throws {
             try check(expected)
         }
     }

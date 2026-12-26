@@ -4,19 +4,19 @@
 
     @Suite(.serialized) struct ErrorStatusValueTests {
 
-        @Test func noErrIsZero() {
+        @Test func `no err is zero`() {
             #expect(noErr == 0)
         }
 
-        @Test func errSecItemNotFoundValue() {
+        @Test func `err sec item not found value`() {
             #expect(errSecItemNotFound == -25300)
         }
 
-        @Test func errSecDuplicateItemValue() {
+        @Test func `err sec duplicate item value`() {
             #expect(errSecDuplicateItem == -25299)
         }
 
-        @Test func errSecAuthFailedValue() {
+        @Test func `err sec auth failed value`() {
             #expect(errSecAuthFailed == -25293)
         }
     }

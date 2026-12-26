@@ -5,7 +5,7 @@
 
     @Suite(.serialized) struct KeychainRecordTests {
 
-        @Test(arguments: [kSecAttrProtocolFTP as String, kSecAttrProtocolIMAP as String]) func internetIdentityPreservesStoredAttributes(protocolValue: String) throws {
+        @Test(arguments: [kSecAttrProtocolFTP as String, kSecAttrProtocolIMAP as String]) func `internet identity preserves stored attributes`(protocolValue: String) throws {
             let attributes: [String: AnyObject] = [
                 kSecClass as String: kSecClassInternetPassword,
                 kSecAttrSecurityDomain as String: "namespace" as NSString,
@@ -25,7 +25,7 @@
 
         // MARK: - Basic Attribute Parsing
 
-        @Test func initWithEmptyDictionaryUsesDefaults() {
+        @Test func `init with empty dictionary uses defaults`() {
             let record = KeychainRecord([:])
 
             #expect(record.service == "")
@@ -43,7 +43,7 @@
             #expect(record.authenticationType == nil)
         }
 
-        @Test func initParsesService() {
+        @Test func `init parses service`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrService as String: "com.test.service" as AnyObject
             ]
@@ -52,7 +52,7 @@
             #expect(record.service == "com.test.service")
         }
 
-        @Test func initParsesAccount() {
+        @Test func `init parses account`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrAccount as String: "user@example.com" as AnyObject
             ]
@@ -61,7 +61,7 @@
             #expect(record.account == "user@example.com")
         }
 
-        @Test func initParsesCreationDate() {
+        @Test func `init parses creation date`() {
             let creationDate = Date(timeIntervalSince1970: 1_700_000_000)
             let attributes: [String: AnyObject] = [
                 kSecAttrCreationDate as String: creationDate as AnyObject
@@ -71,7 +71,7 @@
             #expect(record.creation == creationDate)
         }
 
-        @Test func initParsesLastUpdateDate() {
+        @Test func `init parses last update date`() {
             let lastUpdate = Date(timeIntervalSince1970: 1_700_100_000)
             let attributes: [String: AnyObject] = [
                 kSecAttrModificationDate as String: lastUpdate as AnyObject
@@ -81,7 +81,7 @@
             #expect(record.lastUpdate == lastUpdate)
         }
 
-        @Test func initParsesDescription() {
+        @Test func `init parses description`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrDescription as String: "Test Description" as AnyObject
             ]
@@ -90,7 +90,7 @@
             #expect(record.itemDescription == "Test Description")
         }
 
-        @Test func initParsesComment() {
+        @Test func `init parses comment`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrComment as String: "Test Comment" as AnyObject
             ]
@@ -99,7 +99,7 @@
             #expect(record.comment == "Test Comment")
         }
 
-        @Test func initParsesLabel() {
+        @Test func `init parses label`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrLabel as String: "Test Label" as AnyObject
             ]
@@ -108,7 +108,7 @@
             #expect(record.label == "Test Label")
         }
 
-        @Test func initParsesData() throws {
+        @Test func `init parses data`() throws {
             let testData = try #require("secret password".data(using: .utf8))
             let attributes: [String: AnyObject] = [
                 kSecValueData as String: testData as AnyObject
@@ -120,7 +120,7 @@
 
         // MARK: - URL Attribute Parsing
 
-        @Test func initParsesUrlScheme() {
+        @Test func `init parses url scheme`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrProtocol as String: (kSecAttrProtocolHTTPS as String) as AnyObject
             ]
@@ -129,7 +129,7 @@
             #expect(record.urlScheme == kSecAttrProtocolHTTPS as String)
         }
 
-        @Test func initParsesUrlHost() {
+        @Test func `init parses url host`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrServer as String: "api.example.com" as AnyObject
             ]
@@ -138,7 +138,7 @@
             #expect(record.urlHost == "api.example.com")
         }
 
-        @Test func initParsesUrlPort() {
+        @Test func `init parses url port`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrPort as String: NSNumber(value: 8080) as AnyObject
             ]
@@ -147,7 +147,7 @@
             #expect(record.urlPort == 8080)
         }
 
-        @Test func initParsesUrlPath() {
+        @Test func `init parses url path`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrPath as String: "/api/v1/users" as AnyObject
             ]
@@ -158,7 +158,7 @@
 
         // MARK: - Authentication Type Parsing
 
-        @Test func initParsesAuthenticationTypeNTLM() {
+        @Test func `init parses authentication type NTLM`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrAuthenticationType as String: (kSecAttrAuthenticationTypeNTLM as String) as AnyObject
             ]
@@ -167,7 +167,7 @@
             #expect(record.authenticationType?.queryValue == KeychainCriterion.AuthenticationType.ntlm.queryValue)
         }
 
-        @Test func initParsesAuthenticationTypeHTTPBasic() {
+        @Test func `init parses authentication type HTTP basic`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrAuthenticationType as String: (kSecAttrAuthenticationTypeHTTPBasic as String) as AnyObject
             ]
@@ -176,7 +176,7 @@
             #expect(record.authenticationType?.queryValue == KeychainCriterion.AuthenticationType.httpBasic.queryValue)
         }
 
-        @Test func initParsesAuthenticationTypeHTMLForm() {
+        @Test func `init parses authentication type HTML form`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrAuthenticationType as String: (kSecAttrAuthenticationTypeHTMLForm as String) as AnyObject
             ]
@@ -187,7 +187,7 @@
 
         // MARK: - URL Computed Property
 
-        @Test func urlPropertyPreservesMissingScheme() {
+        @Test func `url property preserves missing scheme`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrServer as String: "example.com" as AnyObject
             ]
@@ -199,7 +199,7 @@
 
         @Test(arguments: [
             KeychainCriterion.InternetProtocol.http, .https, .ftp, .ftps, .smb, .ssh
-        ]) func urlPreservesProtocol(_ internetProtocol: KeychainCriterion.InternetProtocol) throws {
+        ]) func `url preserves protocol`(_ internetProtocol: KeychainCriterion.InternetProtocol) throws {
             let record = KeychainRecord([
                 kSecAttrProtocol as String: internetProtocol.queryValue as NSString,
                 kSecAttrServer as String: "example.com" as NSString,
@@ -212,7 +212,7 @@
             #expect(url.path == "/file")
         }
 
-        @Test func urlDoesNotInventSchemeForUnknownProtocol() {
+        @Test func `url does not invent scheme for unknown protocol`() {
             let record = KeychainRecord([
                 kSecAttrProtocol as String: "unknown" as NSString,
                 kSecAttrServer as String: "example.com" as NSString
@@ -221,7 +221,7 @@
             #expect(KeychainRecord([:]).url == nil)
         }
 
-        @Test func urlPropertyReturnsHTTPForHTTPScheme() {
+        @Test func `url property returns HTTP for HTTP scheme`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrProtocol as String: (kSecAttrProtocolHTTP as String) as AnyObject,
                 kSecAttrServer as String: "example.com" as AnyObject
@@ -232,7 +232,7 @@
             #expect(record.url?.host == "example.com")
         }
 
-        @Test func urlPropertyIncludesPort() {
+        @Test func `url property includes port`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrServer as String: "example.com" as AnyObject,
                 kSecAttrPort as String: NSNumber(value: 8443) as AnyObject
@@ -242,7 +242,7 @@
             #expect(record.url?.port == 8443)
         }
 
-        @Test func urlPropertyIncludesPath() {
+        @Test func `url property includes path`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrServer as String: "example.com" as AnyObject,
                 kSecAttrPath as String: "/api/auth" as AnyObject
@@ -252,7 +252,7 @@
             #expect(record.url?.path == "/api/auth")
         }
 
-        @Test func urlPropertyWithEmptyPath() {
+        @Test func `url property with empty path`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrServer as String: "example.com" as AnyObject
             ]
@@ -261,7 +261,7 @@
             #expect(record.url?.path == "")
         }
 
-        @Test func urlPropertyBuildsCompleteURL() {
+        @Test func `url property builds complete URL`() {
             let attributes: [String: AnyObject] = [
                 kSecAttrProtocol as String: (kSecAttrProtocolHTTPS as String) as AnyObject,
                 kSecAttrServer as String: "api.example.com" as AnyObject,
@@ -284,7 +284,7 @@
             "ssh://host.example.com/x",
             "ftp://files.example.com:2121/pub"
         ])
-        func urlRoundTripsThroughItsKeychainAttributes(string: String) throws {
+        func `url round trips through its keychain attributes`(string: String) throws {
             let url = try #require(URL(string: string))
             let attributes = try #require([KeychainCriterion.url(url)].query as? [String: AnyObject])
 
@@ -293,7 +293,7 @@
 
         // MARK: - Complete Record Parsing
 
-        @Test func initParsesCompleteGenericPasswordAttributes() throws {
+        @Test func `init parses complete generic password attributes`() throws {
             let creationDate = Date(timeIntervalSince1970: 1_700_000_000)
             let modificationDate = Date(timeIntervalSince1970: 1_700_100_000)
             let secretData = try #require("mySecretPassword123".data(using: .utf8))
@@ -321,7 +321,7 @@
             #expect(record.data == secretData)
         }
 
-        @Test func initParsesCompleteInternetPasswordAttributes() throws {
+        @Test func `init parses complete internet password attributes`() throws {
             let secretData = try #require("api_token_xyz".data(using: .utf8))
 
             let attributes: [String: AnyObject] = [

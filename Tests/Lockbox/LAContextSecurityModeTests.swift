@@ -7,7 +7,7 @@
 
         @Suite(.serialized) struct LAContextSecurityModeTests {
 
-            @Test func adaptReturnsNormalOnSimulator() {
+            @Test func `adapt returns normal on simulator`() {
                 // On simulator, adapt should return .normal
                 let mode = LAContext.SecurityMode.adapt(.highest)
                 #if targetEnvironment(simulator)
@@ -21,7 +21,7 @@
                 #endif
             }
 
-            @Test func adaptDefaultsToHighest() {
+            @Test func `adapt defaults to highest`() {
                 let mode = LAContext.SecurityMode.adapt()
                 #if targetEnvironment(simulator)
                     if case .normal = mode {} else {

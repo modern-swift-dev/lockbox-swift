@@ -7,7 +7,7 @@
 
         @Suite(.serialized) struct LAContextPolicyEvaluationResultTests {
 
-            @Test func underlyingCase() {
+            @Test func `underlying case`() {
                 let error = NSError(domain: "TestDomain", code: 123)
                 let result = LAContext.PolicyEvaluationResult.underlying(error)
                 if case let .underlying(wrapped) = result {
@@ -17,7 +17,7 @@
                 }
             }
 
-            @Test func fromWithErrorReturnsUnderlying() {
+            @Test func `from with error returns underlying`() {
                 let error = NSError(domain: "TestDomain", code: 456)
                 let result = LAContext.PolicyEvaluationResult.from(result: false, error: error)
                 if case let .underlying(wrapped) = result {
@@ -27,7 +27,7 @@
                 }
             }
 
-            @Test func fromWithSuccessReturnsSuccess() {
+            @Test func `from with success returns success`() {
                 let result = LAContext.PolicyEvaluationResult.from(result: true, error: nil)
 
                 #expect(({
@@ -36,7 +36,7 @@
                     }; return false })())
             }
 
-            @Test func fromWithFailureReturnsFailed() {
+            @Test func `from with failure returns failed`() {
                 let result = LAContext.PolicyEvaluationResult.from(result: false, error: nil)
 
                 #expect(({

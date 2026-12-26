@@ -5,7 +5,7 @@
 
     @Suite(.serialized) struct QueryBuildingTests {
 
-        @Test func basicQueryContainsSecurityClass() throws {
+        @Test func `basic query contains security class`() throws {
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword)
             ]
@@ -13,7 +13,7 @@
             #expect(query[kSecClass as String] as? String == kSecClassGenericPassword as String)
         }
 
-        @Test func queryContainsService() throws {
+        @Test func `query contains service`() throws {
             let criteria: [KeychainCriterion] = [
                 .service("com.test.app")
             ]
@@ -21,7 +21,7 @@
             #expect(query[kSecAttrService as String] as? String == "com.test.app")
         }
 
-        @Test func queryContainsAccount() throws {
+        @Test func `query contains account`() throws {
             let criteria: [KeychainCriterion] = [
                 .account("user@example.com")
             ]
@@ -29,7 +29,7 @@
             #expect(query[kSecAttrAccount as String] as? String == "user@example.com")
         }
 
-        @Test func queryContainsSynchronizableTrue() throws {
+        @Test func `query contains synchronizable true`() throws {
             let criteria: [KeychainCriterion] = [
                 .synchronizable(true)
             ]
@@ -38,7 +38,7 @@
             #expect(syncValue)
         }
 
-        @Test func queryContainsSynchronizableFalse() throws {
+        @Test func `query contains synchronizable false`() throws {
             let criteria: [KeychainCriterion] = [
                 .synchronizable(false)
             ]
@@ -47,7 +47,7 @@
             #expect(!syncValue)
         }
 
-        @Test func queryOmitsSynchronizableWhenNil() throws {
+        @Test func `query omits synchronizable when nil`() throws {
             let criteria: [KeychainCriterion] = [
                 .synchronizable(nil)
             ]
@@ -56,7 +56,7 @@
         }
 
         @Test(arguments: [KeychainCriterion.synchronizable(true), .synchronizable(false), .synchronizableAny])
-        func laterNilSynchronizableRemovesEarlierValue(earlier: KeychainCriterion) throws {
+        func `later nil synchronizable removes earlier value`(earlier: KeychainCriterion) throws {
             let criteria: [KeychainCriterion] = [
                 .account("user@example.com"),
                 earlier,
@@ -67,7 +67,7 @@
             #expect(query[kSecAttrAccount as String] as? String == "user@example.com")
         }
 
-        @Test func queryContainsAccessGroup() throws {
+        @Test func `query contains access group`() throws {
             let criteria: [KeychainCriterion] = [
                 .accessGroup("group.com.test")
             ]
@@ -75,7 +75,7 @@
             #expect(query[kSecAttrAccessGroup as String] as? String == "group.com.test")
         }
 
-        @Test func queryContainsLimitOne() throws {
+        @Test func `query contains limit one`() throws {
             let criteria: [KeychainCriterion] = [
                 .limitOne
             ]
@@ -84,7 +84,7 @@
             #expect(limitValue == kSecMatchLimitOne as String)
         }
 
-        @Test func queryContainsLimitAll() throws {
+        @Test func `query contains limit all`() throws {
             let criteria: [KeychainCriterion] = [
                 .limitAll
             ]
@@ -93,7 +93,7 @@
             #expect(limitValue == kSecMatchLimitAll as String)
         }
 
-        @Test func queryContainsReturnAttributesTrue() throws {
+        @Test func `query contains return attributes true`() throws {
             let criteria: [KeychainCriterion] = [
                 .returnAttributes(true)
             ]
@@ -102,7 +102,7 @@
             #expect(attrValue)
         }
 
-        @Test func queryContainsReturnAttributesFalse() throws {
+        @Test func `query contains return attributes false`() throws {
             let criteria: [KeychainCriterion] = [
                 .returnAttributes(false)
             ]
@@ -111,7 +111,7 @@
             #expect(!attrValue)
         }
 
-        @Test func queryContainsReturnDataTrue() throws {
+        @Test func `query contains return data true`() throws {
             let criteria: [KeychainCriterion] = [
                 .returnData(true)
             ]
@@ -120,7 +120,7 @@
             #expect(dataValue)
         }
 
-        @Test func queryContainsReturnDataFalse() throws {
+        @Test func `query contains return data false`() throws {
             let criteria: [KeychainCriterion] = [
                 .returnData(false)
             ]
@@ -129,7 +129,7 @@
             #expect(!dataValue)
         }
 
-        @Test func queryContainsData() throws {
+        @Test func `query contains data`() throws {
             let testData = try #require("secret".data(using: .utf8))
             let criteria: [KeychainCriterion] = [
                 .data(testData)
@@ -138,7 +138,7 @@
             #expect(query[kSecValueData as String] as? Data == testData)
         }
 
-        @Test func queryContainsDescription() throws {
+        @Test func `query contains description`() throws {
             let criteria: [KeychainCriterion] = [
                 .description("Test description")
             ]
@@ -146,7 +146,7 @@
             #expect(query[kSecAttrDescription as String] as? String == "Test description")
         }
 
-        @Test func queryContainsLabel() throws {
+        @Test func `query contains label`() throws {
             let criteria: [KeychainCriterion] = [
                 .label("Test label")
             ]
@@ -154,7 +154,7 @@
             #expect(query[kSecAttrLabel as String] as? String == "Test label")
         }
 
-        @Test func queryContainsComment() throws {
+        @Test func `query contains comment`() throws {
             let criteria: [KeychainCriterion] = [
                 .comment("Test comment")
             ]
@@ -162,7 +162,7 @@
             #expect(query[kSecAttrComment as String] as? String == "Test comment")
         }
 
-        @Test func queryContainsAccessibility() throws {
+        @Test func `query contains accessibility`() throws {
             let criteria: [KeychainCriterion] = [
                 .accessible(.whenUnlocked)
             ]
@@ -171,7 +171,7 @@
             #expect(accessValue == kSecAttrAccessibleWhenUnlocked as String)
         }
 
-        @Test func queryContainsUrlHost() throws {
+        @Test func `query contains url host`() throws {
             let criteria: [KeychainCriterion] = [
                 .urlHost("example.com")
             ]
@@ -179,7 +179,7 @@
             #expect(query[kSecAttrServer as String] as? String == "example.com")
         }
 
-        @Test func queryContainsUrlScheme() throws {
+        @Test func `query contains url scheme`() throws {
             let criteria: [KeychainCriterion] = [
                 .urlScheme(.https)
             ]
@@ -187,7 +187,7 @@
             #expect(query[kSecAttrProtocol as String] as? String == kSecAttrProtocolHTTPS as String)
         }
 
-        @Test func queryContainsUrlPort() throws {
+        @Test func `query contains url port`() throws {
             let criteria: [KeychainCriterion] = [
                 .urlPort(8080)
             ]
@@ -195,7 +195,7 @@
             #expect((query[kSecAttrPort as String] as? NSNumber)?.intValue == 8080)
         }
 
-        @Test func queryContainsUrlPath() throws {
+        @Test func `query contains url path`() throws {
             let criteria: [KeychainCriterion] = [
                 .urlPath("/api/v1")
             ]
@@ -203,7 +203,7 @@
             #expect(query[kSecAttrPath as String] as? String == "/api/v1")
         }
 
-        @Test func queryContainsUrlAuthenticationType() throws {
+        @Test func `query contains url authentication type`() throws {
             let criteria: [KeychainCriterion] = [
                 .urlAuthenticationType(.httpBasic)
             ]
@@ -211,7 +211,7 @@
             #expect(query[kSecAttrAuthenticationType as String] as? String == kSecAttrAuthenticationTypeHTTPBasic as String)
         }
 
-        @Test func queryContainsURLWithHTTPS() throws {
+        @Test func `query contains URL with HTTPS`() throws {
             let url = try #require(URL(string: "https://example.com:8443/api"))
             let criteria: [KeychainCriterion] = [
                 .url(url, .httpBasic)
@@ -225,7 +225,7 @@
             #expect(query[kSecAttrAuthenticationType as String] as? String == kSecAttrAuthenticationTypeHTTPBasic as String)
         }
 
-        @Test func queryContainsURLWithHTTP() throws {
+        @Test func `query contains URL with HTTP`() throws {
             let url = try #require(URL(string: "http://example.com/path"))
             let criteria: [KeychainCriterion] = [
                 .url(url)
@@ -236,7 +236,7 @@
             #expect(query[kSecAttrServer as String] as? String == "example.com")
         }
 
-        @Test func queryContainsURLWithFTP() throws {
+        @Test func `query contains URL with FTP`() throws {
             let url = try #require(URL(string: "ftp://files.example.com"))
             let criteria: [KeychainCriterion] = [
                 .url(url)
@@ -246,7 +246,7 @@
             #expect(query[kSecAttrProtocol as String] as? String == kSecAttrProtocolFTP as String)
         }
 
-        @Test func queryContainsURLWithSSH() throws {
+        @Test func `query contains URL with SSH`() throws {
             let url = try #require(URL(string: "ssh://server.example.com"))
             let criteria: [KeychainCriterion] = [
                 .url(url)
@@ -256,7 +256,7 @@
             #expect(query[kSecAttrProtocol as String] as? String == kSecAttrProtocolSSH as String)
         }
 
-        @Test func queryKeepsRootPathForRootURL() throws {
+        @Test func `query keeps root path for root URL`() throws {
             let url = try #require(URL(string: "https://example.com/"))
             let criteria: [KeychainCriterion] = [
                 .url(url)
@@ -266,7 +266,7 @@
             #expect(query[kSecAttrPath as String] as? String == "/")
         }
 
-        @Test func completeGenericPasswordQuery() throws {
+        @Test func `complete generic password query`() throws {
             let criteria: [KeychainCriterion] = [
                 .securityClass(.genericPassword),
                 .service("com.test.app"),
@@ -285,7 +285,7 @@
             #expect(!syncValue)
         }
 
-        @Test func completeInternetPasswordQuery() throws {
+        @Test func `complete internet password query`() throws {
             let criteria: [KeychainCriterion] = [
                 .securityClass(.internetPassword),
                 .service("com.test.app"),

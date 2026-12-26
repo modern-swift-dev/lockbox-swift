@@ -5,12 +5,12 @@
 
     struct KeychainFindAllCriteriaTests {
 
-        @Test func synchronizableAnyQueryValue() throws {
+        @Test func `synchronizable any query value`() throws {
             let query = try #require([KeychainCriterion.synchronizableAny].query as? [String: AnyObject])
             #expect(query[kSecAttrSynchronizable as String] as? String == kSecAttrSynchronizableAny as String)
         }
 
-        @Test func findAllMatchesSynchronizableAndDeviceOnlyItems() throws {
+        @Test func `find all matches synchronizable and device only items`() throws {
             let criteria = KeychainCriterion.findAllCriteria(
                 type: .genericPassword,
                 service: "com.example.findall",
@@ -27,7 +27,7 @@
             #expect(query[kSecReturnData as String] as? Bool == false)
         }
 
-        @Test func findAllWithoutServiceOmitsServiceAttribute() throws {
+        @Test func `find all without service omits service attribute`() throws {
             let criteria = KeychainCriterion.findAllCriteria(
                 type: .internetPassword,
                 service: nil,
@@ -40,7 +40,7 @@
             #expect(query[kSecClass as String] as? String == kSecClassInternetPassword as String)
         }
 
-        @Test func internetPasswordSearchFiltersByServerAndSecurityDomain() throws {
+        @Test func `internet password search filters by server and security domain`() throws {
             let criteria = KeychainPassword.internetPasswordSearchCriteria(
                 // Lockbox saves hosts in lowercase.
                 server: "Example.COM",
@@ -58,7 +58,7 @@
             #expect(query[kSecUseDataProtectionKeychain as String] as? Bool == true)
         }
 
-        @Test func genericPasswordHandlesKeepRecordSynchronizability() throws {
+        @Test func `generic password handles keep record synchronizability`() throws {
             let records = [
                 KeychainRecord([
                     kSecAttrAccount as String: "synced" as AnyObject,
@@ -84,7 +84,7 @@
             #expect(queries[1][kSecAttrSynchronizable as String] as? Bool == false)
         }
 
-        @Test func genericPasswordHandlesTargetOnlyTheirOwnAccessGroup() throws {
+        @Test func `generic password handles target only their own access group`() throws {
             let records = ["group.example.one", "group.example.two"].map {
                 KeychainRecord([
                     kSecAttrAccount as String: "shared-account" as AnyObject,
@@ -108,7 +108,7 @@
             #expect(queries[1][kSecAttrAccessGroup as String] as? String == "group.example.two")
         }
 
-        @Test func genericPasswordHandleWithoutRecordAccessGroupIsUnscoped() throws {
+        @Test func `generic password handle without record access group is unscoped`() throws {
             let records = [KeychainRecord([kSecAttrAccount as String: "user" as AnyObject])]
 
             let handles = KeychainPassword.genericPasswords(
@@ -121,7 +121,7 @@
             #expect(query[kSecAttrAccessGroup as String] == nil)
         }
 
-        @Test func foundHandlesKeepDataProtectionKeychainChoice() throws {
+        @Test func `found handles keep data protection keychain choice`() throws {
             let records = [KeychainRecord([kSecAttrAccount as String: "user" as AnyObject])]
             let handles = KeychainPassword.genericPasswords(
                 from: records,
