@@ -102,6 +102,25 @@
                 #expect(authentication.evaluationCount == 0)
             }
 
+            /// The user can deny access to Face ID at the prompt, after the availability check passed.
+            @Test func `denying biometrics at the prompt reports them unavailable`() async throws {
+                let authentication = MockLocalAuthenticationService(result: .underlying(LAError(.biometryNotAvailable)))
+                let keychain = try MockBiometricCredentialStore(
+                    authentication: authentication,
+                    item: .init(data: encoded(username: "user", password: "secret"), biometricState: Data([1]))
+                )
+                let service = makeService(authentication: authentication, keychain: keychain)
+
+                let saveError = await #expect(throws: BiometricServiceError.self) {
+                    try await service.save(username: "user", password: "new")
+                }
+                let retrieveError = await #expect(throws: BiometricServiceError.self) {
+                    _ = try await service.retrieve()
+                }
+                #expect(String(describing: try #require(saveError)) == "unavailable")
+                #expect(String(describing: try #require(retrieveError)) == "unavailable")
+            }
+
             @Test func `printing credentials hides the password`() {
                 let credentials = BiometricService.Credentials(username: "user", password: "hunter2")
                 var dumped = ""

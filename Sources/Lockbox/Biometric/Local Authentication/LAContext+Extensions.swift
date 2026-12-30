@@ -16,7 +16,8 @@
             ///   - accessControl: The access-control object protecting the keychain item.
             ///   - operation: The keychain operation to authorize.
             ///   - mode: The strategy used to evaluate authentication.
-            ///   - localizedReason: The localized explanation shown to the user.
+            ///   - localizedReason: The localized explanation shown to the user. An empty reason
+            ///     fails with ``PolicyEvaluationError/emptyReason``.
             /// - Returns: The outcome of the authentication evaluation.
             func evaluate(
                 accessControl: SecAccessControl,
@@ -38,14 +39,19 @@
             ///   - accessControl: The access-control object protecting the keychain item.
             ///   - operation: The keychain operation to authorize, such as `.useItem`. The system
             ///     approves `.createItem` without asking the user.
-            ///   - localizedReason: The localized explanation shown to the user.
+            ///   - localizedReason: The localized explanation shown to the user. An empty reason
+            ///     fails with ``PolicyEvaluationError/emptyReason``.
             /// - Returns: The outcome of the authentication evaluation.
             func evaluate(
                 accessControl: SecAccessControl,
                 operation: LAAccessControlOperation,
                 localizedReason: String
             ) async -> PolicyEvaluationResult {
-                await withCheckedContinuation { continuation in
+                // The system raises an Objective-C exception, which Swift can't catch.
+                guard !localizedReason.isEmpty else {
+                    return .underlying(PolicyEvaluationError.emptyReason)
+                }
+                return await withCheckedContinuation { continuation in
                     evaluateAccessControl(accessControl, operation: operation, localizedReason: localizedReason) { result, error in
                         continuation.resume(returning: PolicyEvaluationResult.from(result: result, error: error))
                     }
@@ -56,13 +62,18 @@
             ///
             /// - Parameters:
             ///   - policy: The authentication policy to evaluate.
-            ///   - reason: The localized explanation shown to the user.
+            ///   - reason: The localized explanation shown to the user. An empty reason fails
+            ///     with ``PolicyEvaluationError/emptyReason``.
             /// - Returns: The outcome of the authentication evaluation.
             func evaluate(
                 policy: LAPolicy,
                 reason: String
             ) async -> PolicyEvaluationResult {
-                await withCheckedContinuation { continuation in
+                // The system raises an Objective-C exception, which Swift can't catch.
+                guard !reason.isEmpty else {
+                    return .underlying(PolicyEvaluationError.emptyReason)
+                }
+                return await withCheckedContinuation { continuation in
                     evaluatePolicy(policy, localizedReason: reason) { result, error in
                         continuation.resume(returning: PolicyEvaluationResult.from(result: result, error: error))
                     }

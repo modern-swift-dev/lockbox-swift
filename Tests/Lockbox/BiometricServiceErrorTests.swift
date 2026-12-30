@@ -71,7 +71,7 @@
                 let laError = LAError(.biometryNotAvailable)
                 let error = BiometricServiceError.from(error: laError)
                 #expect(({
-                    if case .unsupported = error {
+                    if case .unavailable = error {
                         return true
                     }; return false })())
             }

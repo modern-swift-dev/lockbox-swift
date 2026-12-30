@@ -64,7 +64,8 @@
             /// Creates a service with a configured Local Authentication context.
             ///
             /// - Parameters:
-            ///   - reason: The default localized explanation shown in authentication prompts.
+            ///   - reason: The default localized explanation shown in authentication prompts. If
+            ///     it's empty, evaluations fail with `LAContext.PolicyEvaluationError.emptyReason`.
             ///   - fallbackTitle: The localized fallback-button title, or `nil` for the system default.
             ///   - cancelTitle: The localized cancel-button title, or `nil` for the system default.
             ///   - mode: The strategy used when evaluating keychain access.

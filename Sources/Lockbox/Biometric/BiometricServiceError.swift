@@ -118,7 +118,9 @@
                         .lockedOut
                     case .biometryNotAvailable,
                          .touchIDNotAvailable:
-                        .unsupported
+                        // Missing hardware is checked before authenticating, so the user or a
+                        // profile disallows using it.
+                        .unavailable
                     case .biometryNotEnrolled,
                          .touchIDNotEnrolled,
                          .biometryNotPaired,

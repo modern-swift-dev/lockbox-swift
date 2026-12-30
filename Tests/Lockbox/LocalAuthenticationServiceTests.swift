@@ -105,6 +105,31 @@
             #expect(context.promptCount == 0)
         }
 
+        /// The system raises an exception that Swift can't catch for an empty reason.
+        @Test(arguments: [LAContext.SecurityMode.highest, .normal], ["", nil] as [String?])
+        func `empty reason fails without prompting`(mode: LAContext.SecurityMode, reason: String?) async throws {
+            // A `nil` reason uses the service's own, which is empty too.
+            let service = LocalAuthenticationService(
+                reason: reason == nil ? "" : "Unlock",
+                mode: mode,
+                createContext: { ApprovingContext() }
+            )
+            let accessControl = try #require(SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlocked, [], nil))
+
+            let results = await [
+                service.evaluate(access: accessControl, reason: reason),
+                service.evaluate(policy: .deviceOwnerAuthentication, reason: reason)
+            ]
+
+            for result in results {
+                guard case let .underlying(error) = result else {
+                    Issue.record("Expected an error, got \(result)")
+                    continue
+                }
+                #expect(error as? LAContext.PolicyEvaluationError == .emptyReason)
+            }
+        }
+
         #if !targetEnvironment(simulator)
             @Test func `supported type is initialized on first access`() {
                 let service = LocalAuthenticationService(reason: "Test biometric availability")
@@ -123,6 +148,22 @@
         override func canEvaluatePolicy(_ policy: LAPolicy, error: NSErrorPointer) -> Bool {
             checkedPolicies.append(policy)
             return super.canEvaluatePolicy(policy, error: error)
+        }
+    }
+
+    /// Approves every evaluation without prompting.
+    private final class ApprovingContext: LAContext, @unchecked Sendable {
+        override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, any Error?) -> Void) {
+            reply(true, nil)
+        }
+
+        override func evaluateAccessControl(
+            _: SecAccessControl,
+            operation _: LAAccessControlOperation,
+            localizedReason _: String,
+            reply: @escaping (Bool, any Error?) -> Void
+        ) {
+            reply(true, nil)
         }
     }
 

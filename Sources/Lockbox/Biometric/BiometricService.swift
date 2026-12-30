@@ -309,12 +309,9 @@
                 guard supportedByDevice else {
                     throw .unsupported
                 }
-                guard let error = localAuthenticationService
-                    .availabilityError(for: .deviceOwnerAuthenticationWithBiometrics) else {
-                    return
+                if let error = localAuthenticationService.availabilityError(for: .deviceOwnerAuthenticationWithBiometrics) {
+                    throw .from(error: error)
                 }
-                // The device has biometric hardware, so the user or a profile disallows using it.
-                throw error.code == .biometryNotAvailable ? .unavailable : .from(error: error)
             }
 
             /// Waits until no other call is using the authentication context.

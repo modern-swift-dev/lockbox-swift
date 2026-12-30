@@ -5,6 +5,21 @@
 
         public extension LAContext {
 
+            /// An evaluation that couldn't start.
+            enum PolicyEvaluationError: LocalizedError {
+
+                /// The localized reason is empty. The system requires one to show a prompt.
+                case emptyReason
+
+                /// A description of the error suitable for display.
+                public var errorDescription: String? {
+                    switch self {
+                        case .emptyReason:
+                            "Authentication needs a reason to show to the user."
+                    }
+                }
+            }
+
             /// The outcome of evaluating a Local Authentication policy or access control.
             enum PolicyEvaluationResult: Sendable {
 
