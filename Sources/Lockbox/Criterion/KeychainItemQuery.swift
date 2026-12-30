@@ -22,7 +22,7 @@
         /// - Parameter criteria: The criteria the item is created with.
         init(creating criteria: [KeychainCriterion]) throws(KeychainError) {
             let scoped = try criteria.scopedToAccessGroup()
-            self.init(identity: scoped.identityCriteria.query as? [CFString: Any] ?? [:], criteria: scoped)
+            self.init(identity: try scoped.identityCriteria.checkedQuery() as? [CFString: Any] ?? [:], criteria: scoped)
         }
 
         /// - Parameters:
@@ -118,7 +118,7 @@
         ///   ``KeychainError/duplicateItem`` when several items match, because Lockbox can't
         ///   express everything that identifies a key, certificate, or identity.
         func update(_ attributes: [KeychainCriterion]) throws(KeychainError) {
-            let status = try KeychainServices.update(exactQuery() as CFDictionary, attributes: attributes.query)
+            let status = try KeychainServices.update(exactQuery() as CFDictionary, attributes: attributes.attributeValues as CFDictionary)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }

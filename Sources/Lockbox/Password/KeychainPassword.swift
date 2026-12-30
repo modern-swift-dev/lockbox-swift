@@ -145,6 +145,9 @@
             if let listedItemQuery {
                 return listedItemQuery
             }
+            // Checked together with the write-only attributes, so reading an item that can't be
+            // saved throws instead of finding nothing.
+            try createCriteria.checkKeychainSupport()
             return try KeychainItemQuery(creating: criteria)
         }
 

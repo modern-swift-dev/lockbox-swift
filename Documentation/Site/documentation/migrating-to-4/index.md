@@ -9,7 +9,9 @@ Migrating to Lockbox 4
 
 # Update a Lockbox 3.x app.
 
-In Lockbox 4, a handle refers to exactly one item. Lockbox 3 handles could also read, overwrite, or remove an item with the same service and account in another access group. Your code compiles without changes, but a handle may no longer find an item that Lockbox 3 found elsewhere.
+In Lockbox 4, a handle refers to exactly one item. Lockbox 3 handles could also read, overwrite, or remove an item with the same service and account in another access group or, on macOS, in the other keychain. Most code compiles without changes, but a handle may no longer find an item that Lockbox 3 found elsewhere.
+
+`KeychainError` has a new case, `.dataProtectionKeychainRequired`, so exhaustive `switch` statements need updating.
 
 ## Access groups
 
@@ -70,6 +72,66 @@ A handle made with `KeychainPassword(criteria:)` that leaves out an identifying 
 The macOS login keychain has no access groups and ignores the ones you pass.
 
 To find the default group, Lockbox adds an empty item with the service `com.lockbox.default-access-group` and removes it. It does this once per launch, when a handle without an access group first needs it.
+
+## macOS keychains
+
+This affects macOS apps signed with a keychain access group. An app without one can use only the login keychain, as before.
+
+macOS has two keychains. Lockbox 3 didn't tell Keychain Services when to use only the login keychain, so without `useDataProtectionKeychain: true` a handle added items to the login keychain, but read, updated, and removed them in both. Lockbox 4 uses exactly one keychain for every call: the data protection keychain with `useDataProtectionKeychain: true`, and otherwise the login keychain. `BiometricService` always uses the data protection keychain.
+
+### Access control and synchronization
+
+The login keychain can't protect an item with an access-control policy or synchronize it. Lockbox 3 let Keychain Services redirect such items to the data protection keychain, or fail with `.missingEntitlement` in an app without a keychain access group. In Lockbox 4, every call throws `KeychainError.dataProtectionKeychainRequired` instead.
+
+Items saved this way aren't lost. They're in the data protection keychain, so select it to find them again:
+
+```swift
+let token = KeychainPassword.generic(
+    service: "com.example.session",
+    account: "current",
+    synchronizable: true,
+    useDataProtectionKeychain: true
+)
+```
+
+The same goes for any other item that you saved with `useDataProtectionKeychain: true` and read without it.
+
+### Move from the login keychain to the data protection keychain
+
+Move each item once. The old item is removed only after the new one holds the same secret, so an error in between loses nothing:
+
+```swift
+let old = KeychainPassword.generic(
+    service: "com.example.account",
+    account: "person@example.com"
+)
+let new = KeychainPassword.generic(
+    service: "com.example.account",
+    account: "person@example.com",
+    useDataProtectionKeychain: true
+)
+
+if let secret = try old.getData() {
+    if try new.getData() == nil {
+        try new.set(data: secret)
+    }
+    if try new.getData() == secret {
+        try old.remove()
+    }
+}
+```
+
+If both items exist with different secrets, this keeps both. That can happen when someone goes back to an older version of your app and saves again, so decide which one your app should trust.
+
+Don't do this with Lockbox 3: there, `old.remove()` also removes the new item.
+
+### What the login keychain ignores
+
+The login keychain accepts these without an error, but they have no effect:
+
+- Accessibility policies, such as `.accessibility(.whenUnlockedThisDeviceOnly)`.
+- Access groups. A query that names one also matches items outside it.
+- Criteria that don't apply to the item class, such as a service on an internet password. A search or `delete()` then matches more items than you may expect.
 
 ## Internet passwords
 

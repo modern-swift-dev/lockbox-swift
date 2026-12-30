@@ -30,15 +30,19 @@
             ///     corresponding entitlement. Pass `nil` for the item in the app's default access
             ///     group. The macOS login keychain ignores access groups.
             ///   - synchronizable: Whether the item participates in iCloud Keychain syncing.
-            ///     Pass `nil` to omit this attribute from the query.
-            ///   - useDataProtectionKeychain: Whether macOS stores the item in the data protection
+            ///     Pass `nil` to omit this attribute from the query. On macOS, `true` needs the
+            ///     data protection keychain.
+            ///   - useDataProtectionKeychain: Whether macOS keeps the item in the data protection
             ///     keychain, which behaves like the iOS keychain. Requires a signed app with a
-            ///     keychain access group. Other platforms always use it.
+            ///     keychain access group. With `false`, macOS uses only the login keychain; see
+            ///     ``KeychainCriterion/useDataProtectionKeychain`` for its limits. Other platforms
+            ///     always use the data protection keychain.
             ///   - protection: How the item's data is protected: an accessibility policy, or an
             ///     access-control policy such as one requiring user presence or biometrics. It's
             ///     applied whenever the item is written. An item can't use both. With
             ///     `nil`, a new item gets the Security framework's default, and an existing item
-            ///     keeps its protection.
+            ///     keeps its protection. The macOS login keychain ignores an accessibility
+            ///     policy. An access-control policy needs the data protection keychain.
             ///   - label: An optional user-visible label, applied when the item is written.
             ///   - comment: An optional comment, applied when the item is written.
             ///   - description: An optional kind description, applied when the item is written.
@@ -102,15 +106,19 @@
             ///     corresponding entitlement. Pass `nil` for the item in the app's default access
             ///     group. The macOS login keychain ignores access groups.
             ///   - synchronizable: Whether the item participates in iCloud Keychain syncing.
-            ///     Pass `nil` to omit this attribute from the query.
-            ///   - useDataProtectionKeychain: Whether macOS stores the item in the data protection
+            ///     Pass `nil` to omit this attribute from the query. On macOS, `true` needs the
+            ///     data protection keychain.
+            ///   - useDataProtectionKeychain: Whether macOS keeps the item in the data protection
             ///     keychain, which behaves like the iOS keychain. Requires a signed app with a
-            ///     keychain access group. Other platforms always use it.
+            ///     keychain access group. With `false`, macOS uses only the login keychain; see
+            ///     ``KeychainCriterion/useDataProtectionKeychain`` for its limits. Other platforms
+            ///     always use the data protection keychain.
             ///   - protection: How the item's data is protected: an accessibility policy, or an
             ///     access-control policy such as one requiring user presence or biometrics. It's
             ///     applied whenever the item is written. An item can't use both. With
             ///     `nil`, a new item gets the Security framework's default, and an existing item
-            ///     keeps its protection.
+            ///     keeps its protection. The macOS login keychain ignores an accessibility
+            ///     policy. An access-control policy needs the data protection keychain.
             ///   - label: An optional user-visible label, applied when the item is written.
             ///   - comment: An optional comment, applied when the item is written.
             ///   - description: An optional kind description, applied when the item is written.
@@ -163,7 +171,8 @@
         ///   - securityDomain: An optional security domain to match.
         ///   - accessGroup: An access group used to limit the search. Pass `nil` to search
         ///     every group of the app. The macOS login keychain ignores access groups.
-        ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain.
+        ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain
+        ///     instead of the login keychain.
         ///     The returned handles use the same keychain.
         /// - Returns: Handles for the matching internet-password items.
         ///   Returns an empty array when no items match.

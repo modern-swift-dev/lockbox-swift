@@ -65,7 +65,11 @@ try password.remove()
 
 ### macOS keychains
 
-On macOS, Lockbox uses the file-based login keychain unless you pass `useDataProtectionKeychain: true`. The data protection keychain behaves like the iOS keychain and honors accessibility and access control, but it requires a signed app with a keychain access group. Moving an existing app to it doesn't migrate items already stored in the login keychain.
+On macOS, every handle uses exactly one keychain: the file-based login keychain or, if you pass `useDataProtectionKeychain: true`, the data protection keychain. The data protection keychain behaves like the iOS keychain, but it requires a signed app with a keychain access group.
+
+The login keychain ignores accessibility policies and access groups. It can't protect an item with an access-control policy or synchronize it, so Lockbox throws `KeychainError.dataProtectionKeychainRequired` if you ask for that.
+
+Moving an existing app to the data protection keychain doesn't migrate items already stored in the login keychain. [Migrating to Lockbox 4](/docs/lockbox-swift/documentation/migrating-to-4/#move-from-the-login-keychain-to-the-data-protection-keychain) shows how to move them.
 
 ### Save and update one keychain record
 

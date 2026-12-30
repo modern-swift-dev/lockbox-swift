@@ -66,10 +66,11 @@
                       let reference = item.removeValue(forKey: kSecValuePersistentRef) else {
                     return errSecInternalError
                 }
-                status = delete([kSecValuePersistentRef: reference] as CFDictionary)
+                status = delete([kSecValuePersistentRef: reference, kSecUseDataProtectionKeychain: false] as CFDictionary)
                 guard status.isSuccessful else {
                     return status
                 }
+                item[kSecUseDataProtectionKeychain] = false
                 return add(item.merging(attributes) { $1 } as CFDictionary)
             }
         #endif
@@ -105,7 +106,7 @@
                     return status
                 }
                 for reference in references as? [Data] ?? [] {
-                    let status = perform([kSecValuePersistentRef: reference] as CFDictionary)
+                    let status = perform([kSecValuePersistentRef: reference, kSecUseDataProtectionKeychain: false] as CFDictionary)
                     // Another process can delete a match in the meantime.
                     guard status.isSuccessful || status.isNotFound else {
                         return status
@@ -138,9 +139,12 @@
                 _ query: CFDictionary,
                 to selection: (SecKeychain) -> [CFString: Any]
             ) -> CFDictionary {
-                guard let testKeychain,
-                      let attributes = query as? [CFString: Any],
-                      attributes[kSecUseDataProtectionKeychain] as? Bool != true else {
+                let attributes = query as? [CFString: Any] ?? [:]
+                // Without a choice, Keychain Services can use both keychains.
+                guard let usesDataProtectionKeychain = attributes[kSecUseDataProtectionKeychain] as? Bool else {
+                    preconditionFailure("The query doesn't choose a keychain")
+                }
+                guard let testKeychain, !usesDataProtectionKeychain else {
                     return query
                 }
                 return attributes.merging(selection(testKeychain)) { $1 } as CFDictionary

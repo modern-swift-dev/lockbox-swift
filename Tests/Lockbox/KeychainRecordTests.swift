@@ -19,8 +19,7 @@
                 kSecAttrSynchronizable as String: NSNumber(value: false)
             ]
             let handle = try #require(KeychainPassword.internetPasswords(from: [attributes], useDataProtectionKeychain: false).first)
-            let query = try #require(handle.criteria.query as? [String: AnyObject])
-            #expect(NSDictionary(dictionary: query).isEqual(to: attributes))
+            #expect(NSDictionary(dictionary: handle.criteria.attributeValues).isEqual(to: attributes))
         }
 
         // MARK: - Basic Attribute Parsing

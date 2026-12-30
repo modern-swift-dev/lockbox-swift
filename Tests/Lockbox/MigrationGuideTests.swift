@@ -27,6 +27,7 @@
                 kSecClass: kSecClassInternetPassword,
                 kSecAttrServer: host,
                 kSecAttrAccount: account,
+                kSecUseDataProtectionKeychain: false,
                 kSecValueData: Data(secret.utf8)
             ]
             item.merge(attributes) { $1 }

@@ -40,6 +40,17 @@
         /// pattern such as `catch .invalidUTF8` to tell them apart.
         case invalidUTF8
 
+        /// The query asks for something the macOS login keychain can't do: protect an item with
+        /// an access-control policy, or synchronize it.
+        ///
+        /// Lockbox throws this error itself, before it calls Keychain Services. Select the data
+        /// protection keychain, with `useDataProtectionKeychain: true` or
+        /// ``KeychainCriterion/useDataProtectionKeychain``. Other platforms always use it.
+        ///
+        /// Its ``status`` is `errSecParam`, which ``init(status:)`` maps to
+        /// ``underlyingError(status:message:)``. Match the case with a pattern to tell them apart.
+        case dataProtectionKeychainRequired
+
         /// A Security-framework operation failed with another status.
         ///
         /// - Parameters:
@@ -72,6 +83,7 @@
                 case .authenticationFailed: errSecAuthFailed
                 case .userCanceled: errSecUserCanceled
                 case .invalidUTF8: errSecDecode
+                case .dataProtectionKeychainRequired: errSecParam
                 case let .underlyingError(status, _): status
             }
         }
@@ -89,6 +101,7 @@
             let message = switch self {
                 case let .underlyingError(_, message): message
                 case .invalidUTF8: "The stored data isn't valid UTF-8."
+                case .dataProtectionKeychainRequired: "Access control and synchronization need the data protection keychain."
                 default: status.errorMessage
             }
             return "\(status) - \(message ?? "unknown error")"

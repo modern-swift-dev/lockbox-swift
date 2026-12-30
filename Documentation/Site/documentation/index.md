@@ -17,7 +17,7 @@ Install the package, save a password, read it, update it, and remove it.
 
 ## [Migrating to Lockbox 4](/docs/lockbox-swift/documentation/migrating-to-4/)
 
-Update apps that use several access groups or unusual URLs from Lockbox 3.x.
+Update apps that use several access groups, both macOS keychains, or unusual URLs from Lockbox 3.x.
 
 ## [Migrating to Lockbox 3](/docs/lockbox-swift/documentation/migrating-to-3/)
 

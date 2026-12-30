@@ -139,7 +139,11 @@
 
             for password in defaults {
                 let query = try #require(password.criteria.query as? [String: AnyObject])
-                #expect(query[kSecUseDataProtectionKeychain as String] == nil)
+                #if os(macOS)
+                    #expect(query[kSecUseDataProtectionKeychain as String] as? Bool == false)
+                #else
+                    #expect(query[kSecUseDataProtectionKeychain as String] == nil)
+                #endif
             }
             for password in optedIn {
                 let query = try #require(password.criteria.query as? [String: AnyObject])

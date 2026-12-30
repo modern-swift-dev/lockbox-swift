@@ -70,10 +70,15 @@
 
         /// Uses the data protection keychain on macOS (`kSecUseDataProtectionKeychain`).
         ///
-        /// Without this criterion, macOS uses the file-based login keychain, which
-        /// ignores accessibility and access control. The data protection keychain
-        /// requires a signed app with a keychain access group. Other platforms always
-        /// use it.
+        /// Every query uses exactly one keychain: the data protection keychain with this
+        /// criterion, and the file-based login keychain without it. The data protection
+        /// keychain requires a signed app with a keychain access group. Other platforms
+        /// always use it.
+        ///
+        /// The login keychain ignores accessibility, access groups, and criteria that don't
+        /// apply to the item class, such as a service on an internet password. It can't
+        /// store an item with an access-control policy or synchronize one, so queries that ask
+        /// for that throw ``KeychainError/dataProtectionKeychainRequired``.
         case useDataProtectionKeychain
 
         /// Matches an access group (`kSecAttrAccessGroup`).
@@ -180,7 +185,8 @@
         ///     generic passwords have a service; pass `nil` for other item classes.
         ///   - accessGroup: An optional entitled access group to match.
         ///   - accessibility: An optional accessibility policy to match.
-        ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain.
+        ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain
+        ///     instead of the login keychain.
         /// - Returns: Attribute-only records for all matching items.
         /// - Throws: ``KeychainError`` when the
         ///   Security framework cannot perform the query.
@@ -201,21 +207,16 @@
                 criteria.append(.useDataProtectionKeychain)
             }
 
-            return try records(matching: criteria)
+            return try items(matching: criteria).map { KeychainRecord($0) }
         }
     }
 
     extension KeychainCriterion {
-        /// Returns attribute records for every item matching a find-all query.
-        static func records(matching criteria: [KeychainCriterion]) throws(KeychainError) -> [KeychainRecord] {
-            try items(matching: criteria).map { KeychainRecord($0) }
-        }
-
         /// Returns the attributes of every item matching a find-all query, as stored.
         static func items(matching criteria: [KeychainCriterion]) throws(KeychainError) -> [[String: AnyObject]] {
             // Fetch matching items from the keychain.
             var queryResult: AnyObject?
-            let status = KeychainServices.copyMatching(criteria.query, &queryResult)
+            let status = try KeychainServices.copyMatching(criteria.checkedQuery(), &queryResult)
 
             if status.isNotFound {
                 return []
@@ -265,12 +266,45 @@
         ///
         /// If multiple criteria set the same Security attribute, the later criterion
         /// in the array wins.
+        ///
+        /// On macOS the dictionary always names one keychain: the login keychain, unless the
+        /// criteria include ``KeychainCriterion/useDataProtectionKeychain``. Without a choice,
+        /// Keychain Services would add to the login keychain, but search, update, and delete in
+        /// both.
         var query: CFDictionary {
-            var query = [String: AnyObject]()
-            for item in self {
-                item.apply(to: &query)
-            }
+            var query = attributeValues
+            #if os(macOS)
+                query[kSecUseDataProtectionKeychain as String] = usesLoginKeychain ? kCFBooleanFalse : kCFBooleanTrue
+            #endif
             return query as CFDictionary
+        }
+
+        /// The Security attributes these criteria set, for the attributes of an update.
+        internal var attributeValues: [String: AnyObject] {
+            var values = [String: AnyObject]()
+            for item in self {
+                item.apply(to: &values)
+            }
+            return values
+        }
+
+        /// The ``query``, after checking that its keychain supports what the criteria ask for.
+        ///
+        /// - Throws: ``KeychainError/dataProtectionKeychainRequired``.
+        internal func checkedQuery() throws(KeychainError) -> CFDictionary {
+            try checkKeychainSupport()
+            return query
+        }
+
+        /// Throws if the login keychain is selected and can't do what the criteria ask for.
+        internal func checkKeychainSupport() throws(KeychainError) {
+            // Leaves out the operation criteria, which can ask the app for an authentication context.
+            let values = filter { $0.role != .operation }.attributeValues
+            let needsDataProtection = values[kSecAttrAccessControl as String] != nil
+                || values[kSecAttrSynchronizable as String] as? Bool == true
+            if usesLoginKeychain, needsDataProtection {
+                throw .dataProtectionKeychainRequired
+            }
         }
 
         /// Creates a Keychain item from these criteria and the supplied secret data.
@@ -279,7 +313,7 @@
         /// - Throws: ``KeychainError`` if creation
         ///   fails, including when an equivalent item already exists.
         func create(data: Data) throws(KeychainError) {
-            let status = KeychainServices.add((writeCriteria + [.data(data)]).query)
+            let status = try KeychainServices.add((writeCriteria + [.data(data)]).checkedQuery())
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -323,7 +357,7 @@
 
         /// Replaces the given attributes on every item matching these criteria.
         internal func update(attributes: [KeychainCriterion]) throws(KeychainError) {
-            let status = KeychainServices.updateAll(writeCriteria.query, attributes: attributes.query)
+            let status = try KeychainServices.updateAll(writeCriteria.checkedQuery(), attributes: attributes.attributeValues as CFDictionary)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -339,7 +373,7 @@
         /// - Throws: ``KeychainError`` if no matching
         ///   item exists or the Security framework cannot delete it.
         func delete() throws(KeychainError) {
-            let status = KeychainServices.deleteAll(writeCriteria.query)
+            let status = try KeychainServices.deleteAll(writeCriteria.checkedQuery())
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -414,7 +448,7 @@
 
             // Try to fetch the existing keychain item that matches the query.
             var queryResult: AnyObject?
-            let status = KeychainServices.copyMatching(items.query, &queryResult)
+            let status = try KeychainServices.copyMatching(items.checkedQuery(), &queryResult)
 
             if status.isNotFound {
                 return false
@@ -450,7 +484,7 @@
 
             // Try to fetch the existing keychain item that matches the query.
             var queryResult: AnyObject?
-            let status = KeychainServices.copyMatching(items.query, &queryResult)
+            let status = try KeychainServices.copyMatching(items.checkedQuery(), &queryResult)
 
             if status.isNotFound {
                 return nil
