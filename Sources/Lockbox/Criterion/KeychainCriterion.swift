@@ -113,9 +113,15 @@
         ///   `URL(string:)` rejects some schemeless input, such as `192.0.2.1:80`.
         /// - An explicit port is always copied. Otherwise `http` uses port `80` and
         ///   `https` uses port `443`; other schemes match only items stored without a port.
-        /// - The host is copied in lowercase, so hosts that differ only in case identify the
-        ///   same item. A URL without a host matches only items stored without one.
-        /// - An empty path is stored as `/`.
+        /// - The host is copied in lowercase, and a Unicode host as Punycode, so different
+        ///   spellings of a host identify the same item. A URL without a host matches only
+        ///   items stored without one.
+        /// - The path is copied without percent-encoding or a trailing slash, and an empty path
+        ///   as `/`. So `/login` and `/login/` share an item, as do `/a/b` and `/a%2Fb`. A path
+        ///   that isn't valid UTF-8, or contains a NUL character, keeps its percent-encoding and
+        ///   has an item of its own.
+        /// - The port isn't validated: Foundation accepts ports above 65535, and an explicit
+        ///   port `0` matches items stored without a port.
         /// - The authentication type defaults to ``AuthenticationType/default``
         ///   (`kSecAttrAuthenticationTypeDefault`). It's part of the item's identity.
         ///
@@ -540,11 +546,31 @@
             return [
                 .urlScheme(internetProtocol ?? .other("")),
                 .urlPort(url.port ?? internetProtocol?.defaultPort ?? 0),
-                // Host names are case-insensitive, so `Example.COM` and `example.com` share an item.
-                .urlHost(url.host?.lowercased() ?? ""),
-                .urlPath(url.path.isEmpty ? "/" : url.path),
+                .urlHost(canonicalHost(url.host ?? "")),
+                .urlPath(storedPath(of: url)),
                 .urlAuthenticationType(authenticationType)
             ]
+        }
+
+        /// The form in which Lockbox stores a host: lowercase, with Unicode names as Punycode.
+        ///
+        /// Host names are case-insensitive, so `Example.COM` and `example.com` share an item.
+        static func canonicalHost(_ host: String) -> String {
+            // `URL` converts a Unicode host to Punycode, unless it's percent-encoded in the URL.
+            let isASCII = host.utf8.allSatisfy { $0 < 0x80 }
+            let punycode = isASCII ? nil : URL(string: "https://\(host)")?.host
+            return (punycode ?? host).lowercased()
+        }
+
+        private static func storedPath(of url: URL) -> String {
+            let encodedPath = url.path(percentEncoded: true)
+            // `URL.path` is empty if the decoded path isn't valid UTF-8, and the login keychain cuts
+            // text at a NUL character, so both would select the root item. The prefix keeps the
+            // encoded path apart from a path that contains the same text.
+            if url.path.isEmpty ? !encodedPath.isEmpty : url.path.contains("\0") {
+                return "percent-encoded:" + encodedPath
+            }
+            return url.path.isEmpty ? "/" : url.path
         }
 
         /// Returns `url` with an `https://` prefix when it's schemeless input such as
@@ -556,7 +582,7 @@
         /// and either has no scheme or has a scheme that isn't one of the recognised protocols
         /// followed by a port number.
         private static func schemelessURLAsHTTPS(_ url: URL) -> URL? {
-            var text = url.absoluteString
+            let text = url.absoluteString
             guard url.host == nil, !text.hasPrefix("/"), !text.hasPrefix(".") else {
                 return nil
             }
@@ -566,16 +592,30 @@
                       isPortFollowedByPathOrEnd(text[text.index(after: colon)...]) else {
                     return nil
                 }
-            } else {
-                // Foundation percent-encodes the brackets and colons of an IPv6 literal in a path.
-                for (encoded, character) in [("%5B", "["), ("%5D", "]"), ("%3A", ":")] {
-                    text = text.replacingOccurrences(of: encoded, with: character)
-                }
+                return urlWithHost("https://" + text)
             }
-            guard let prefixed = URL(string: "https://" + text), prefixed.host?.isEmpty == false else {
+
+            let authority = text.prefix { !"/?#".contains($0) }
+            guard authority.contains("%") else {
+                return urlWithHost("https://" + text)
+            }
+            // Foundation percent-encodes all of the input if part of it, such as an IPv6 address or
+            // a Unicode host, isn't valid in a path. Undo that if it's what happened.
+            if let decoded = text.removingPercentEncoding, URL(string: decoded)?.absoluteString == text {
+                return urlWithHost("https://" + decoded)
+            }
+            // Otherwise, the input itself has a percent-encoded host.
+            guard let base = authority.removingPercentEncoding.flatMap({ urlWithHost("https://" + $0) }) else {
                 return nil
             }
-            return prefixed
+            return urlWithHost(base.absoluteString + text.dropFirst(authority.count))
+        }
+
+        private static func urlWithHost(_ text: String) -> URL? {
+            guard let url = URL(string: text), url.host?.isEmpty == false else {
+                return nil
+            }
+            return url
         }
 
         /// Whether `text` starts with a port number (`1` to `65535`) that is followed by the end of

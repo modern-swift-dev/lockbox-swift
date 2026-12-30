@@ -187,16 +187,6 @@
 
         // MARK: - URL Computed Property
 
-        @Test func `url property preserves missing scheme`() {
-            let attributes: [String: AnyObject] = [
-                kSecAttrServer as String: "example.com" as AnyObject
-            ]
-            let record = KeychainRecord(attributes)
-
-            #expect(record.url?.scheme == nil)
-            #expect(record.url?.host == "example.com")
-        }
-
         @Test(arguments: [
             KeychainCriterion.InternetProtocol.http, .https, .ftp, .ftps, .smb, .ssh
         ]) func `url preserves protocol`(_ internetProtocol: KeychainCriterion.InternetProtocol) throws {
@@ -219,46 +209,6 @@
             ])
             #expect(record.url == nil)
             #expect(KeychainRecord([:]).url == nil)
-        }
-
-        @Test func `url property returns HTTP for HTTP scheme`() {
-            let attributes: [String: AnyObject] = [
-                kSecAttrProtocol as String: (kSecAttrProtocolHTTP as String) as AnyObject,
-                kSecAttrServer as String: "example.com" as AnyObject
-            ]
-            let record = KeychainRecord(attributes)
-
-            #expect(record.url?.scheme == "http")
-            #expect(record.url?.host == "example.com")
-        }
-
-        @Test func `url property includes port`() {
-            let attributes: [String: AnyObject] = [
-                kSecAttrServer as String: "example.com" as AnyObject,
-                kSecAttrPort as String: NSNumber(value: 8443) as AnyObject
-            ]
-            let record = KeychainRecord(attributes)
-
-            #expect(record.url?.port == 8443)
-        }
-
-        @Test func `url property includes path`() {
-            let attributes: [String: AnyObject] = [
-                kSecAttrServer as String: "example.com" as AnyObject,
-                kSecAttrPath as String: "/api/auth" as AnyObject
-            ]
-            let record = KeychainRecord(attributes)
-
-            #expect(record.url?.path == "/api/auth")
-        }
-
-        @Test func `url property with empty path`() {
-            let attributes: [String: AnyObject] = [
-                kSecAttrServer as String: "example.com" as AnyObject
-            ]
-            let record = KeychainRecord(attributes)
-
-            #expect(record.url?.path == "")
         }
 
         @Test func `url property builds complete URL`() {

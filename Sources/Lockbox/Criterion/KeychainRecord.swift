@@ -57,27 +57,35 @@
         /// The typed internet-password authentication type, when present.
         public let authenticationType: KeychainCriterion.AuthenticationType?
 
-        /// A URL assembled from the record's internet-password attributes.
+        /// The URL that identifies this internet password.
         ///
-        /// Preserves supported protocols and leaves the scheme absent when the record
-        /// has none. The port is absent when the item was stored without one, which Keychain
-        /// Services reports as port `0`. Returns `nil` for unrecognized protocols or a missing host.
+        /// Pass it to ``KeychainPassword/internet(url:authenticationType:securityDomain:account:accessGroup:synchronizable:useDataProtectionKeychain:protection:label:comment:description:contextProvider:)``
+        /// with the record's other attributes to get a handle for the same item. It's `nil` when no
+        /// URL maps to the item's protocol, host, port, and path under the rules of
+        /// ``KeychainCriterion/url(_:_:)``. That includes items stored without a protocol, such as
+        /// ones for `sftp` URLs, and items other apps stored without a path, or without a port for
+        /// `https`. To display such an item, use ``urlHost`` and the other attributes.
         public var url: URL? {
-            var component = URLComponents()
-            guard let urlHost, !urlHost.isEmpty else {
+            let urlPort = urlPort ?? 0
+            guard let urlHost, let urlScheme, (0 ... 65535).contains(urlPort) else {
                 return nil
             }
-            if let urlScheme {
-                guard let scheme = KeychainCriterion.InternetProtocol.from(urlScheme).urlScheme else {
-                    return nil
-                }
-                component.scheme = scheme
-            }
+            var components = URLComponents()
+            components.scheme = KeychainCriterion.InternetProtocol.from(urlScheme).urlScheme
             // `URL.host` strips the brackets an IPv6 address needs in a URL.
-            component.host = urlHost.contains(":") && !urlHost.hasPrefix("[") ? "[\(urlHost)]" : urlHost
-            component.port = urlPort == 0 ? nil : urlPort
-            component.path = urlPath ?? ""
-            return component.url
+            components.host = urlHost.contains(":") ? "[\(urlHost)]" : urlHost
+            components.port = urlPort == 0 ? nil : urlPort
+            components.path = urlPath ?? ""
+            guard let url = components.url else {
+                return nil
+            }
+
+            let mapping = KeychainRecord([KeychainCriterion.url(url)].query as? [String: AnyObject] ?? [:])
+            let leadsBack = mapping.urlScheme == urlScheme
+                && mapping.urlHost == urlHost
+                && mapping.urlPort == urlPort
+                && mapping.urlPath == urlPath ?? ""
+            return leadsBack ? url : nil
         }
 
         /// Creates a record from a Security-framework attribute dictionary.
