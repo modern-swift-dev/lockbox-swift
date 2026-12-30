@@ -33,18 +33,23 @@
             /// The strategy used when evaluating keychain access.
             public let mode: LAContext.SecurityMode
 
-            /// Guards `currentContext`, which ``invalidate()`` replaces.
+            /// Guards `currentContext` and `evaluatingContexts`.
             private let lock = NSLock()
 
             private var currentContext: LAContext
+
+            /// The contexts of the evaluations in progress. Each evaluation has its own, so
+            /// cancelling one doesn't dismiss another's prompt.
+            private var evaluatingContexts: [LAContext] = []
 
             /// Creates the contexts, so tests can supply ones that don't prompt.
             private let createContext: @Sendable () -> LAContext
 
             /// The context shared with Local Authentication and keychain operations.
             ///
-            /// ``invalidate()`` replaces this context, so read it for each operation
-            /// instead of storing it.
+            /// After an evaluation succeeds, this is the context the user authenticated.
+            /// ``invalidate()`` and cancelled evaluations replace it, so read it for each
+            /// operation instead of storing it.
             public var context: LAContext {
                 lock.withLock { currentContext }
             }
@@ -56,6 +61,7 @@
                 #if targetEnvironment(simulator)
                     return .faceID
                 #else
+                    let context = makeContext()
                     _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
                     return context.biometryType
                 #endif
@@ -116,22 +122,38 @@
                 return context
             }
 
-            /// Determines whether the context can evaluate an authentication policy.
+            private func makeContext() -> LAContext {
+                Self.configure(createContext(), reason: reason, fallbackTitle: fallbackTitle, cancelTitle: cancelTitle)
+            }
+
+            /// Determines whether the device can evaluate an authentication policy.
+            ///
+            /// The check uses its own context, so evaluations and ``invalidate()`` don't affect it.
             ///
             /// - Parameter policy: The policy whose availability should be checked.
             /// - Returns: `true` when the policy can be evaluated; otherwise, `false`.
             public func isProperlyConfigured(for policy: LAPolicy) -> Bool {
-                context.canEvaluatePolicy(policy, error: nil)
+                makeContext().canEvaluatePolicy(policy, error: nil)
             }
 
-            /// Finds why the context can't evaluate an authentication policy.
+            /// The biometric state hash of the device's enrolled biometrics, or `nil` when
+            /// none are enrolled or the state isn't available.
+            ///
+            /// The check uses its own context, so evaluations and ``invalidate()`` don't affect it.
+            public var biometricState: Data? {
+                Self.biometricState(using: makeContext())
+            }
+
+            /// Finds why the device can't evaluate an authentication policy.
+            ///
+            /// The check uses its own context, so evaluations and ``invalidate()`` don't affect it.
             ///
             /// - Parameter policy: The policy whose availability should be checked.
             /// - Returns: The reason Local Authentication reports, such as
             ///   `LAError.biometryLockout`, or `nil` when the policy can be evaluated.
             public func availabilityError(for policy: LAPolicy) -> LAError? {
                 var error: NSError?
-                guard !context.canEvaluatePolicy(policy, error: &error) else {
+                guard !makeContext().canEvaluatePolicy(policy, error: &error) else {
                     return nil
                 }
                 return error as? LAError ?? LAError(.biometryNotAvailable)
@@ -180,40 +202,88 @@
                 }
             }
 
-            /// Evaluates with the current context, and dismisses the prompt if the task is cancelled.
+            /// Evaluates with a context no other evaluation uses, and dismisses the prompt if
+            /// the task is cancelled.
             private func evaluateUnlessCancelled(
                 _ evaluate: (LAContext) async -> LAContext.PolicyEvaluationResult
             ) async -> LAContext.PolicyEvaluationResult {
-                // Read before checking for cancellation, which replaces the current context.
-                let context = context
+                // Cancellation invalidates the context from another thread, which `LAContext` supports.
+                nonisolated(unsafe) let context = beginEvaluating()
+                let result = await withTaskCancellationHandler {
+                    // Cancelled before it started, so don't show a prompt.
+                    Task.isCancelled ? .failed : await evaluate(context)
+                } onCancel: {
+                    cancelEvaluation(using: context)
+                }
+                // The task can be cancelled just before the prompt appears or just after the
+                // user authenticates, when the context reports something else.
                 guard !Task.isCancelled else {
+                    cancelEvaluation(using: context)
                     return .underlying(LAError(.appCancel))
                 }
-                return await withTaskCancellationHandler {
-                    await evaluate(context)
-                } onCancel: {
-                    invalidate()
+                return finishEvaluating(using: context, result: result)
+            }
+
+            /// Reserves the current context, or a new one while another evaluation uses it.
+            private func beginEvaluating() -> LAContext {
+                lock.withLock {
+                    let isInUse = evaluatingContexts.contains { $0 === currentContext }
+                    let context = isInUse ? makeContext() : currentContext
+                    evaluatingContexts.append(context)
+                    return context
                 }
+            }
+
+            /// Releases an evaluation's context, which becomes the current one if the user
+            /// authenticated it.
+            private func finishEvaluating(
+                using context: LAContext,
+                result: LAContext.PolicyEvaluationResult
+            ) -> LAContext.PolicyEvaluationResult {
+                lock.withLock {
+                    guard let index = evaluatingContexts.firstIndex(where: { $0 === context }) else {
+                        // `invalidate()` discarded the authentication.
+                        if case .success = result {
+                            return .underlying(LAError(.appCancel))
+                        }
+                        return result
+                    }
+                    evaluatingContexts.remove(at: index)
+                    if case .success = result {
+                        currentContext = context
+                    }
+                    return result
+                }
+            }
+
+            /// Discards one evaluation's context, without affecting other evaluations.
+            private func cancelEvaluation(using context: LAContext) {
+                lock.withLock {
+                    evaluatingContexts.removeAll { $0 === context }
+                    if currentContext === context {
+                        currentContext = makeContext()
+                    }
+                }
+                context.invalidate()
             }
 
             /// Invalidates the current context and replaces it with a new one.
             ///
             /// Any authentication cached by the current context is discarded, and
-            /// evaluations already in progress on it are cancelled. Later operations use
+            /// evaluations already in progress are cancelled. Later operations use
             /// the new context, so the service remains usable.
             public func invalidate() {
-                let replacement = Self.configure(
-                    createContext(),
-                    reason: reason,
-                    fallbackTitle: fallbackTitle,
-                    cancelTitle: cancelTitle
-                )
+                let replacement = makeContext()
                 let invalidated = lock.withLock {
-                    let previous = currentContext
-                    currentContext = replacement
-                    return previous
+                    defer {
+                        currentContext = replacement
+                        evaluatingContexts = []
+                    }
+                    return [currentContext] + evaluatingContexts
                 }
-                invalidated.invalidate()
+                for context in invalidated {
+                    context.invalidate()
+                }
             }
         }
     #endif

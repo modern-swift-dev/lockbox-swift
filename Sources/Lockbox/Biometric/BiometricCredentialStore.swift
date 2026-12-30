@@ -25,12 +25,13 @@
         /// Finds the item and its recorded biometric state without authenticating.
         func storedItem() -> StoredBiometricItem
 
-        func getData() throws -> Data?
+        /// Reads the item with the context the user authenticated.
+        func getData(using context: LAContext) throws -> Data?
 
         /// Adds a new item that records `biometricState` with the data.
         ///
         /// Fails if an item already exists, so call ``remove()`` first.
-        func add(data: Data, biometricState: Data) throws
+        func add(data: Data, biometricState: Data, using context: LAContext) throws
 
         /// Deletes the item. Deleting needs no authentication, even for an item that a
         /// biometric change has invalidated.
@@ -88,20 +89,20 @@
             }
         }
 
-        func getData() throws -> Data? {
-            try password.getData()
+        func getData(using context: LAContext) throws -> Data? {
+            try (password.criteria + [.localAuthenticationContext(context)]).retrieve()?.data
         }
 
-        func add(data: Data, biometricState: Data) throws {
-            let status = KeychainServices.add(addQuery(data: data, biometricState: biometricState) as CFDictionary)
+        func add(data: Data, biometricState: Data, using context: LAContext) throws {
+            let status = KeychainServices.add(addQuery(data: data, biometricState: biometricState, context: context) as CFDictionary)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
         }
 
         /// The item's create query, plus its data and recorded biometric state.
-        func addQuery(data: Data, biometricState: Data) -> [String: Any] {
-            var query = (password.createCriteria + [.data(data)]).query as? [String: Any] ?? [:]
+        func addQuery(data: Data, biometricState: Data, context: LAContext) -> [String: Any] {
+            var query = (password.createCriteria + [.data(data), .localAuthenticationContext(context)]).query as? [String: Any] ?? [:]
             query[kSecAttrGeneric as String] = biometricState
             return query
         }

@@ -87,6 +87,80 @@
             #expect(service.context !== prompting)
         }
 
+        @Test(.timeLimit(.minutes(1))) func `cancelling one evaluation keeps the other's prompt`() async throws {
+            let service = LocalAuthenticationService(reason: "Unlock", createContext: { PromptingContext() })
+            let firstContext = try #require(service.context as? PromptingContext)
+
+            let first = Task { await service.evaluate(reason: nil) }
+            while !firstContext.isPrompting {
+                try await Task.sleep(for: .milliseconds(1))
+            }
+            let second = Task { await service.evaluate(reason: nil) }
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(firstContext.promptCount == 1)
+
+            second.cancel()
+            guard case .underlying = await second.value else {
+                Issue.record("Expected the second evaluation to be cancelled")
+                return
+            }
+            try #require(firstContext.isPrompting)
+
+            firstContext.approve()
+            guard case .success = await first.value else {
+                Issue.record("Expected the first evaluation to succeed")
+                return
+            }
+            #expect(service.context === firstContext)
+        }
+
+        /// The task is cancelled while the context reports its result.
+        @Test(arguments: [nil, LAError(.invalidContext)] as [LAError?])
+        func `cancellation wins over the context's own result`(error: LAError?) async {
+            let service = LocalAuthenticationService(reason: "Unlock", createContext: {
+                ReplyingContext(error: error) { withUnsafeCurrentTask { $0?.cancel() } }
+            })
+            let evaluated = service.context
+
+            let result = await Task { await service.evaluate(reason: nil) }.value
+
+            guard case let .underlying(reported) = result else {
+                Issue.record("Expected cancellation, got \(result)")
+                return
+            }
+            #expect((reported as? LAError)?.code == .appCancel)
+            #expect(service.context !== evaluated)
+        }
+
+        @Test func `invalidation does not change availability checks`() async {
+            let service = LocalAuthenticationService(reason: "Unlock")
+            let policy = LAPolicy.deviceOwnerAuthenticationWithBiometrics
+            let expected = (
+                type: service.supportedType,
+                configured: service.isProperlyConfigured(for: policy),
+                error: service.availabilityError(for: policy)?.code,
+                state: service.biometricState
+            )
+
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    for _ in 0 ..< 200 {
+                        service.invalidate()
+                    }
+                }
+                for _ in 0 ..< 3 {
+                    group.addTask {
+                        for _ in 0 ..< 25 {
+                            #expect(service.supportedType == expected.type)
+                            #expect(service.isProperlyConfigured(for: policy) == expected.configured)
+                            #expect(service.availabilityError(for: policy)?.code == expected.error)
+                            #expect(service.biometricState == expected.state)
+                        }
+                    }
+                }
+            }
+        }
+
         @Test func `cancelled task does not prompt`() async throws {
             let service = LocalAuthenticationService(reason: "Unlock", createContext: { PromptingContext() })
             let context = try #require(service.context as? PromptingContext)
@@ -112,7 +186,7 @@
             let service = LocalAuthenticationService(
                 reason: reason == nil ? "" : "Unlock",
                 mode: mode,
-                createContext: { ApprovingContext() }
+                createContext: { ReplyingContext() }
             )
             let accessControl = try #require(SecAccessControlCreateWithFlags(nil, kSecAttrAccessibleWhenUnlocked, [], nil))
 
@@ -151,10 +225,20 @@
         }
     }
 
-    /// Approves every evaluation without prompting.
-    private final class ApprovingContext: LAContext, @unchecked Sendable {
+    /// Replies to every evaluation without prompting, and approves it unless there's an error.
+    private final class ReplyingContext: LAContext, @unchecked Sendable {
+        private let error: LAError?
+        private let willReply: @Sendable () -> Void
+
+        init(error: LAError? = nil, willReply: @escaping @Sendable () -> Void = {}) {
+            self.error = error
+            self.willReply = willReply
+            super.init()
+        }
+
         override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, any Error?) -> Void) {
-            reply(true, nil)
+            willReply()
+            reply(error == nil, error)
         }
 
         override func evaluateAccessControl(
@@ -163,7 +247,8 @@
             localizedReason _: String,
             reply: @escaping (Bool, any Error?) -> Void
         ) {
-            reply(true, nil)
+            willReply()
+            reply(error == nil, error)
         }
     }
 
@@ -201,12 +286,20 @@
             prompt(reply)
         }
 
-        override func invalidate() {
-            let cancelled = lock.withLock {
+        private func finish(_ success: Bool, _ error: LAError?) {
+            let finished = lock.withLock {
                 defer { reply = nil }
                 return reply
             }
-            cancelled?(false, LAError(.appCancel))
+            finished?(success, error)
+        }
+
+        func approve() {
+            finish(true, nil)
+        }
+
+        override func invalidate() {
+            finish(false, LAError(.appCancel))
         }
     }
 

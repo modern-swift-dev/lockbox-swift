@@ -7,6 +7,8 @@
         public protocol LocalAuthenticationServiceProtocol: Sendable {
 
             /// The context whose authentication state is shared with keychain operations.
+            ///
+            /// After an evaluation succeeds, it's the context the user authenticated.
             var context: LAContext { get }
 
             /// The biometric authentication technology supported by the device.
@@ -83,7 +85,12 @@
             /// the value even though the enrolled biometrics are the same. A biometric policy is checked first, because a fresh or
             /// invalidated context has no domain state until then.
             var biometricState: Data? {
-                let context = context
+                Self.biometricState(using: context)
+            }
+        }
+
+        extension LocalAuthenticationServiceProtocol {
+            static func biometricState(using context: LAContext) -> Data? {
                 _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
                 return context.domainState.biometry.stateHash
             }

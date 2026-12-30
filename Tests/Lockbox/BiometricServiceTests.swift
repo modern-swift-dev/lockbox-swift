@@ -241,6 +241,28 @@
                 }
             }
 
+            @Test func `cancelling just after authentication never returns or replaces credentials`() async throws {
+                let authentication = MockLocalAuthenticationService(
+                    result: .success,
+                    onApproval: { withUnsafeCurrentTask { $0?.cancel() } }
+                )
+                let keychain = try MockBiometricCredentialStore(
+                    authentication: authentication,
+                    item: .init(data: encoded(username: "user", password: "secret"), biometricState: Data([1]))
+                )
+                let service = makeService(authentication: authentication, keychain: keychain)
+
+                let retrieve = Task { try await service.retrieve() }
+                let retrieveError = await #expect(throws: BiometricServiceError.self) { _ = try await retrieve.value }
+                let save = Task { try await service.save(username: "user", password: "new") }
+                let saveError = await #expect(throws: BiometricServiceError.self) { try await save.value }
+
+                #expect(String(describing: try #require(retrieveError)) == "cancelled")
+                #expect(String(describing: try #require(saveError)) == "cancelled")
+                #expect(authentication.evaluationCount == 2)
+                #expect(keychain.operations.isEmpty)
+            }
+
             @Test func `lockout keeps stored credentials`() async throws {
                 let lockedOut = MockLocalAuthenticationService(result: .underlying(LAError(.biometryLockout)))
                 let keychain = try MockBiometricCredentialStore(
@@ -381,7 +403,7 @@
                 }
 
                 #expect(authentication.evaluationCount == 1)
-                #expect(try keychain.getData() == stored)
+                #expect(try keychain.getData(using: LAContext()) == stored)
             }
 
             @Test func `stored item reads the recorded biometric state`() {
@@ -420,7 +442,7 @@
                 let service = makeService(authentication: MockLocalAuthenticationService(result: .success))
                 let store = try #require(service.keychain as? KeychainBiometricCredentialStore)
 
-                let query = store.addQuery(data: Data([9]), biometricState: Data([1]))
+                let query = store.addQuery(data: Data([9]), biometricState: Data([1]), context: LAContext())
 
                 #expect(query[kSecAttrGeneric as String] as? Data == Data([1]))
                 #expect(query[kSecValueData as String] as? Data == Data([9]))
@@ -662,9 +684,8 @@
             }
 
             /// Reads like a `.biometryCurrentSet` item: unreadable once the biometrics change.
-            func getData() throws -> Data? {
+            func getData(using context: LAContext) throws -> Data? {
                 let currentState = authentication.biometricState
-                let context = authentication.context
                 return try lock.withLock {
                     noteThread()
                     recordedOperations.append(.read(afterEvaluations: authentication.evaluationCount))
@@ -680,7 +701,7 @@
             }
 
             /// Adds like `SecItemAdd`: fails when an item already exists.
-            func add(data: Data, biometricState: Data) throws {
+            func add(data: Data, biometricState: Data, using _: LAContext) throws {
                 try lock.withLock {
                     noteThread()
                     recordedOperations.append(.add(afterEvaluations: authentication.evaluationCount))
@@ -713,6 +734,7 @@
             private var state: Data?
             private let reportedAvailabilityError: LAError?
             private let holdsEvaluations: Bool
+            private let onApproval: @Sendable () -> Void
             private var prompt: CheckedContinuation<LAContext.PolicyEvaluationResult, Never>?
 
             /// Whether an evaluation is waiting for ``answerPrompt()``.
@@ -758,9 +780,11 @@
                 result: LAContext.PolicyEvaluationResult = .failed,
                 biometricState: Data? = Data([1]),
                 availabilityError: LAError? = nil,
-                holdsEvaluations: Bool = false
+                holdsEvaluations: Bool = false,
+                onApproval: @escaping @Sendable () -> Void = {}
             ) {
                 reportedAvailabilityError = availabilityError
+                self.onApproval = onApproval
                 self.holdsEvaluations = holdsEvaluations
                 self.supportedType = supportedType
                 self.isConfigured = isConfigured
@@ -787,6 +811,7 @@
                 }
                 lock.withLock { contextsEvaluated.append(currentContext) }
                 guard holdsEvaluations else {
+                    onApproval()
                     return result
                 }
                 return await withCheckedContinuation { continuation in

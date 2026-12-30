@@ -168,8 +168,7 @@
                         synchronizable: false,
                         // Access-controlled items require the data protection keychain on macOS.
                         useDataProtectionKeychain: true,
-                        protection: .accessControl(Self.makeAccessControl()),
-                        contextProvider: { localAuthenticationService.context }
+                        protection: .accessControl(Self.makeAccessControl())
                     ),
                     service: service,
                     account: account,
@@ -194,6 +193,8 @@
             ///   place; the system clears a lockout after the user enters the device passcode.
             ///   Encoding and keychain errors are wrapped in ``BiometricServiceError/underlying(_:)``.
             ///   If adding the new credentials fails, the old ones have already been deleted.
+            ///   Cancelling the task leaves stored credentials in place, unless they're already
+            ///   being replaced; the call then finishes normally.
             public func save(username: String, password: String) async throws {
                 await beginAuthenticating()
                 defer { endAuthenticating() }
@@ -209,12 +210,15 @@
                     operation: .useItem,
                     reason: nil
                 )
+                try Self.checkCancellation()
                 do {
                     switch result {
                         case .success:
                             let credentials = Credentials(username: username, password: password)
                             let data = try JSONEncoder().encode(credentials)
                             let keychain = keychain
+                            // Only passed on to Keychain Services, like `KeychainCriterion`'s payload.
+                            nonisolated(unsafe) let context = authentication.context
                             try await Self.performOffMainActor {
                                 guard let state = authentication.biometricState else {
                                     throw BiometricServiceError.unavailable
@@ -223,7 +227,7 @@
                                 // needs authentication and fails once a biometric change has
                                 // invalidated it. Deleting needs neither.
                                 try keychain.remove()
-                                try keychain.add(data: data, biometricState: state)
+                                try keychain.add(data: data, biometricState: state, using: context)
                             }
 
                         case .failed:
@@ -255,6 +259,8 @@
             ///   since the credentials were saved; call ``save(username:password:)`` to
             ///   replace them. A lockout leaves stored
             ///   credentials in place; call ``forget()`` if your app should discard them.
+            ///   A cancelled task never receives the credentials, even if the user has
+            ///   already authenticated.
             public func retrieve() async throws -> Credentials {
                 await beginAuthenticating()
                 defer { endAuthenticating() }
@@ -273,10 +279,15 @@
                     operation: .useItem,
                     reason: nil
                 )
+                try Self.checkCancellation()
                 do {
                     switch result {
                         case .success:
-                            guard let data = try await Self.performOffMainActor({ try keychain.getData() }) else {
+                            // Only passed on to Keychain Services, like `KeychainCriterion`'s payload.
+                            nonisolated(unsafe) let context = authentication.context
+                            let data = try await Self.performOffMainActor { try keychain.getData(using: context) }
+                            try Self.checkCancellation()
+                            guard let data else {
                                 throw BiometricServiceError.noCredentials
                             }
                             return try JSONDecoder().decode(Credentials.self, from: data)
@@ -301,6 +312,13 @@
                 let keychain = keychain
                 await Self.performOffMainActor {
                     try? keychain.remove()
+                }
+            }
+
+            /// Throws if the task that made the call was cancelled.
+            private static func checkCancellation() throws(BiometricServiceError) {
+                if Task.isCancelled {
+                    throw .cancelled
                 }
             }
 
