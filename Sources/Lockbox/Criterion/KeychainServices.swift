@@ -29,8 +29,50 @@
         }
 
         static func update(_ query: CFDictionary, attributes: CFDictionary) -> OSStatus {
-            SecItemUpdate(searching(query), attributes)
+            #if os(macOS)
+                if let query = query as? [CFString: Any], query[kSecUseDataProtectionKeychain] as? Bool != true,
+                   let attributes = attributes as? [CFString: Any], (attributes[kSecValueData] as? Data)?.isEmpty == true {
+                    return replaceWithEmptyItem(query, attributes: attributes)
+                }
+            #endif
+            return SecItemUpdate(searching(query), attributes)
         }
+
+        #if os(macOS)
+            /// Deletes the item and adds it again without data.
+            ///
+            /// Updating an item with empty data succeeds in the login keychain, but keeps the
+            /// old data. Another process can add the item again between the two calls, so this
+            /// then starts over, a bounded number of times.
+            private static func replaceWithEmptyItem(_ query: [CFString: Any], attributes: [CFString: Any]) -> OSStatus {
+                var status = errSecDuplicateItem
+                for _ in 1 ... 5 where status == errSecDuplicateItem {
+                    status = replaceWithEmptyItemOnce(query, attributes: attributes)
+                }
+                return status
+            }
+
+            private static func replaceWithEmptyItemOnce(_ query: [CFString: Any], attributes: [CFString: Any]) -> OSStatus {
+                let search = query.merging([
+                    kSecMatchLimit: kSecMatchLimitOne, kSecReturnAttributes: true, kSecReturnPersistentRef: true
+                ]) { $1 }
+                var result: AnyObject?
+                var status = copyMatching(search as CFDictionary, &result)
+                guard status.isSuccessful else {
+                    return status
+                }
+                // Keychain Services accepts the attributes it returned when adding an item.
+                guard var item = result as? [CFString: Any],
+                      let reference = item.removeValue(forKey: kSecValuePersistentRef) else {
+                    return errSecInternalError
+                }
+                status = delete([kSecValuePersistentRef: reference] as CFDictionary)
+                guard status.isSuccessful else {
+                    return status
+                }
+                return add(item.merging(attributes) { $1 } as CFDictionary)
+            }
+        #endif
 
         static func delete(_ query: CFDictionary) -> OSStatus {
             SecItemDelete(searching(query))

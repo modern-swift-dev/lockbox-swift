@@ -40,17 +40,52 @@
             }
         }
 
-        @Test func `update error after duplicate is preserved`() {
-            do {
+        @Test func `removal between create and update creates the item again`() throws {
+            var creates = 0
+            var updates = 0
+            try [KeychainCriterion].upsert(
+                create: { () throws(KeychainError) in
+                    creates += 1
+                    if creates == 1 {
+                        throw .duplicateItem
+                    }
+                },
+                update: { () throws(KeychainError) in
+                    updates += 1
+                    // Another process deleted the item after the failed create.
+                    throw .itemNotFound
+                }
+            )
+            #expect(creates == 2)
+            #expect(updates == 1)
+        }
+
+        @Test func `retries are bounded`() {
+            var creates = 0
+            #expect(throws: KeychainError.itemNotFound) {
                 try [KeychainCriterion].upsert(
-                    create: { () throws(KeychainError) in throw .duplicateItem },
+                    create: { () throws(KeychainError) in
+                        creates += 1
+                        throw .duplicateItem
+                    },
                     update: { () throws(KeychainError) in throw .itemNotFound }
                 )
-                Issue.record("Expected a concurrent deletion to remain visible")
-            } catch {
-                // A different process can delete the item between the add and update.
-                #expect(error == .itemNotFound)
             }
+            #expect((2 ... 10).contains(creates))
+        }
+
+        @Test func `other update errors are not retried`() {
+            var creates = 0
+            #expect(throws: KeychainError.authenticationFailed) {
+                try [KeychainCriterion].upsert(
+                    create: { () throws(KeychainError) in
+                        creates += 1
+                        throw .duplicateItem
+                    },
+                    update: { () throws(KeychainError) in throw .authenticationFailed }
+                )
+            }
+            #expect(creates == 1)
         }
 
         @Test func `keychain operations throw keychain error statically`() {

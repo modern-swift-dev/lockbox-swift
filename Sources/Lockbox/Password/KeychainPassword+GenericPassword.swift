@@ -26,8 +26,9 @@
             ///     keychain access group. Other platforms always use it.
             ///   - protection: How the item's data is protected: an accessibility policy, or an
             ///     access-control policy such as one requiring user presence or biometrics. It's
-            ///     applied whenever the item is written. An item can't use both. Pass `nil` to
-            ///     use the Security framework's default.
+            ///     applied whenever the item is written. An item can't use both. With
+            ///     `nil`, a new item gets the Security framework's default, and an existing item
+            ///     keeps its protection.
             ///   - label: An optional user-visible label, applied when the item is written.
             ///   - comment: An optional comment, applied when the item is written.
             ///   - description: An optional kind description, applied when the item is written.
@@ -83,8 +84,9 @@
             ///     keychain access group. Other platforms always use it.
             ///   - protection: How the item's data is protected: an accessibility policy, or an
             ///     access-control policy such as one requiring user presence or biometrics. It's
-            ///     applied whenever the item is written. An item can't use both. Pass `nil` to
-            ///     use the Security framework's default.
+            ///     applied whenever the item is written. An item can't use both. With
+            ///     `nil`, a new item gets the Security framework's default, and an existing item
+            ///     keeps its protection.
             ///   - label: An optional user-visible label, applied when the item is written.
             ///   - comment: An optional comment, applied when the item is written.
             ///   - description: An optional kind description, applied when the item is written.

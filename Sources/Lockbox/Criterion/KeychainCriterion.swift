@@ -346,8 +346,7 @@
         /// identifies a key, certificate, or identity, so for those it throws
         /// ``KeychainError/duplicateItem`` when several items match.
         ///
-        /// Concurrent writers can create the same item without a duplicate-item error.
-        /// A concurrent deletion between the add and update can still cause an error.
+        /// Concurrent writers can create or delete the same item without causing an error.
         /// - Parameter data: The bytes to create or use as replacement data.
         /// - Throws: ``KeychainError`` if the create
         ///   or update operation fails.
@@ -359,15 +358,27 @@
             )
         }
 
-        /// Keeps duplicate-item recovery independently testable without Keychain entitlements.
+        /// Creates an item, or updates it if it already exists.
+        ///
+        /// If another thread or process deletes the item between the two calls, it's created
+        /// again. Retries are bounded, so endless interference surfaces as ``KeychainError/itemNotFound``.
+        ///
+        /// Keeps the recovery independently testable without Keychain entitlements.
         internal static func upsert(
             create: () throws(KeychainError) -> Void,
             update: () throws(KeychainError) -> Void
         ) throws(KeychainError) {
-            do throws(KeychainError) {
-                try create()
-            } catch .duplicateItem {
-                try update()
+            var remainingRetries = 4
+            while true {
+                do throws(KeychainError) {
+                    return try create()
+                } catch .duplicateItem {
+                    do throws(KeychainError) {
+                        return try update()
+                    } catch .itemNotFound where remainingRetries > 0 {
+                        remainingRetries -= 1
+                    }
+                }
             }
         }
 

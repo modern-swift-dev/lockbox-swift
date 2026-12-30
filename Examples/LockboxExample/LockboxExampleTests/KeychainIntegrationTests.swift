@@ -32,6 +32,46 @@ import Testing
         try password.remove()
     }
 
+    @Test func `an empty value replaces the old one`() throws {
+        let url = try #require(URL(string: "https://\(UUID().uuidString.lowercased()).invalid/login"))
+        for password in [
+            KeychainPassword.generic(service: service, account: "empty"),
+            KeychainPassword.internet(url: url, account: "empty")
+        ] {
+            defer { try? password.remove() }
+            let labeled = KeychainPassword(criteria: password.criteria, attributes: [.label("Label"), .comment("Comment")])
+            try labeled.set(string: "old")
+
+            try password.set(string: "")
+            let record = try #require(try password.criteria.retrieve())
+            #expect(record.data == Data())
+            // Attributes the write doesn't mention stay as they are.
+            #expect(record.label == "Label")
+            #expect(record.comment == "Comment")
+
+            try password.set(string: "new")
+            try password.criteria.update(data: Data())
+            #expect(try password.getData() == Data())
+            try password.set(string: "newer")
+            #expect(try password.getString() == "newer")
+        }
+    }
+
+    @Test func `a write without protection keeps the item's own`() throws {
+        let protected = KeychainPassword.generic(
+            service: service,
+            account: "kept-protection",
+            protection: .accessibility(.afterFirstUnlockThisDeviceOnly)
+        )
+        let plain = KeychainPassword.generic(service: service, account: "kept-protection")
+        defer { cleanUp(plain) }
+        try protected.set(string: "first")
+
+        try plain.set(string: "second")
+
+        #expect(try storedAccessibility(of: plain) == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+    }
+
     /// The `kSecAttrAccessible` value Keychain Services stored for a handle's item.
     private func storedAccessibility(of password: KeychainPassword) throws -> String? {
         let query = password.criteria + [.limitOne, .returnAttributes(true)]
