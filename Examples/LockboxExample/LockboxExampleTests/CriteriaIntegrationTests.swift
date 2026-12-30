@@ -74,4 +74,90 @@ import Testing
 
         #expect(try (item + [.synchronizable(false)]).retrieve()?.data == Data("secret".utf8))
     }
+
+    /// Criteria that leave out identity attributes, next to items that differ only in those.
+    static let incomplete: [(omitted: String, criteria: [KeychainCriterion], others: [[KeychainCriterion]])] = {
+        let id = "lockbox-\(UUID().uuidString.lowercased())"
+        let generic: [KeychainCriterion] = [.securityClass(.genericPassword), .service(id)]
+        let account: [KeychainCriterion] = [.securityClass(.genericPassword), .account(id)]
+        let server: [KeychainCriterion] = [.securityClass(.internetPassword), .urlHost("\(id).invalid")]
+        return [
+            ("account", generic, [generic + [.account("alice")], generic + [.account("bob")]]),
+            ("service", account, [account + [.service("one")], account + [.service("two")]]),
+            ("URL parts", server, [
+                server + [.account("alice")],
+                server + [.urlPath("/login")],
+                server + [.urlPort(8443)],
+                server + [.urlScheme(.https)],
+                server + [.securityDomain("realm")],
+                server + [.urlAuthenticationType(.httpBasic)]
+            ]),
+            ("host", [.securityClass(.internetPassword), .account(id)], [
+                [.securityClass(.internetPassword), .account(id), .urlHost("\(id).invalid")]
+            ])
+        ]
+    }()
+
+    @Test(arguments: incomplete)
+    func `incomplete criteria change only the item they create`(
+        omitted: String,
+        criteria: [KeychainCriterion],
+        others: [[KeychainCriterion]]
+    ) throws {
+        defer {
+            for item in others + [criteria] {
+                while (try? item.delete()) != nil {}
+            }
+        }
+        for other in others {
+            try (other + [.label("Other")]).create(data: Data("other".utf8))
+        }
+
+        try criteria.createOrUpdate(data: Data("first".utf8))
+        try (criteria + [.label("Mine")]).createOrUpdate(data: Data("second".utf8))
+
+        #expect(try (criteria + [.label("Mine")]).retrieve()?.data == Data("second".utf8))
+        for other in others {
+            let record = try #require(try other.retrieve())
+            #expect(record.data == Data("other".utf8), "omitted \(omitted)")
+            #expect(record.label == "Other")
+        }
+    }
+
+    /// The other access group in the example app's entitlements.
+    private func sharedAccessGroup() throws -> String {
+        let probe = item + [.account("probe")]
+        defer { try? probe.delete() }
+        try probe.create(data: Data())
+        return try #require(try probe.retrieve()?.accessGroup) + ".shared"
+    }
+
+    @Test func `criteria without an access group change only the default group's item`() throws {
+        let shared = try item + [.accessGroup(sharedAccessGroup())]
+        defer { try? item.delete() }
+        try shared.create(data: Data("shared".utf8))
+
+        try item.createOrUpdate(data: Data("first".utf8))
+        try item.createOrUpdate(data: Data("second".utf8))
+
+        #expect(try shared.retrieve()?.data == Data("shared".utf8))
+        let stored = try KeychainPassword.allGenericPassword(service: service).compactMap { try $0.getString() }
+        #expect(stored.sorted() == ["second", "shared"])
+    }
+
+    /// Lockbox can't tell keys apart, so it doesn't guess which one to replace.
+    @Test func `create or update refuses to choose between keys`() throws {
+        let key: [KeychainCriterion] = [.securityClass(.key), .accessible(.whenUnlockedThisDeviceOnly)]
+        let tagged = [
+            kSecClass: kSecClassKey, kSecAttrApplicationTag: Data(service.utf8), kSecValueData: Data("tagged".utf8)
+        ] as [CFString: Any]
+        defer { try? key.delete() }
+        try key.createOrUpdate(data: Data("first".utf8))
+        try key.createOrUpdate(data: Data("second".utf8))
+        try #require(SecItemAdd(tagged as CFDictionary, nil) == errSecSuccess)
+
+        #expect(throws: KeychainError.duplicateItem) {
+            try key.createOrUpdate(data: Data("third".utf8))
+        }
+    }
 }

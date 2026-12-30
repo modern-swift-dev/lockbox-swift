@@ -17,11 +17,11 @@
         #endif
 
         static func add(_ query: CFDictionary) -> OSStatus {
-            #if os(macOS) && DEBUG
-                SecItemAdd(redirected(query) { [kSecUseKeychain: $0] }, nil)
-            #else
-                SecItemAdd(query, nil)
-            #endif
+            SecItemAdd(adding(query), nil)
+        }
+
+        static func add(_ query: CFDictionary, _ result: inout AnyObject?) -> OSStatus {
+            SecItemAdd(adding(query), &result)
         }
 
         static func copyMatching(_ query: CFDictionary, _ result: inout AnyObject?) -> OSStatus {
@@ -34,6 +34,14 @@
 
         static func delete(_ query: CFDictionary) -> OSStatus {
             SecItemDelete(searching(query))
+        }
+
+        private static func adding(_ query: CFDictionary) -> CFDictionary {
+            #if os(macOS) && DEBUG
+                redirected(query) { [kSecUseKeychain: $0] }
+            #else
+                query
+            #endif
         }
 
         private static func searching(_ query: CFDictionary) -> CFDictionary {

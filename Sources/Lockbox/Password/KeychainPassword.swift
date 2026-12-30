@@ -108,11 +108,6 @@
             criteria + attributes
         }
 
-        /// The attributes written when an existing item is updated.
-        func updateAttributes(data: Data) -> [KeychainCriterion] {
-            [.data(data)] + attributes
-        }
-
         /// Builds the write-only attributes shared by the password factories.
         static func writeAttributes(
             protection: Protection?,
@@ -150,10 +145,7 @@
 
         /// Creates the item, or updates it when an equivalent item already exists.
         func write(data: Data) throws(KeychainError) {
-            try [KeychainCriterion].upsert(
-                create: { () throws(KeychainError) in try createCriteria.create(data: data) },
-                update: { () throws(KeychainError) in try criteria.update(attributes: updateAttributes(data: data)) }
-            )
+            try createCriteria.createOrUpdate(data: data)
         }
     }
 

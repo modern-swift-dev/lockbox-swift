@@ -61,5 +61,54 @@
 
             #expect(try (item + [.synchronizable(false)]).retrieve()?.data == Data("secret".utf8))
         }
+
+        /// Criteria that leave out identity attributes, next to items that differ only in those.
+        static let incomplete: [(omitted: String, criteria: [KeychainCriterion], others: [[KeychainCriterion]])] = {
+            let id = "lockbox-\(UUID().uuidString.lowercased())"
+            let generic: [KeychainCriterion] = [.securityClass(.genericPassword), .service(id)]
+            let account: [KeychainCriterion] = [.securityClass(.genericPassword), .account(id)]
+            let server: [KeychainCriterion] = [.securityClass(.internetPassword), .urlHost("\(id).invalid")]
+            return [
+                ("account", generic, [generic + [.account("alice")], generic + [.account("bob")]]),
+                ("service", account, [account + [.service("one")], account + [.service("two")]]),
+                ("URL parts", server, [
+                    server + [.account("alice")],
+                    server + [.urlPath("/login")],
+                    server + [.urlPort(8443)],
+                    server + [.urlScheme(.https)],
+                    server + [.securityDomain("realm")],
+                    server + [.urlAuthenticationType(.httpBasic)]
+                ]),
+                ("host", [.securityClass(.internetPassword), .account(id)], [
+                    [.securityClass(.internetPassword), .account(id), .urlHost("\(id).invalid")]
+                ])
+            ]
+        }()
+
+        @Test(.requiresKeychain, arguments: incomplete)
+        func `incomplete criteria change only the item they create`(
+            omitted: String,
+            criteria: [KeychainCriterion],
+            others: [[KeychainCriterion]]
+        ) throws {
+            defer {
+                for item in others + [criteria] {
+                    while (try? item.delete()) != nil {}
+                }
+            }
+            for other in others {
+                try (other + [.label("Other")]).create(data: Data("other".utf8))
+            }
+
+            try criteria.createOrUpdate(data: Data("first".utf8))
+            try (criteria + [.label("Mine")]).createOrUpdate(data: Data("second".utf8))
+
+            #expect(try (criteria + [.label("Mine")]).retrieve()?.data == Data("second".utf8))
+            for other in others {
+                let record = try #require(try other.retrieve())
+                #expect(record.data == Data("other".utf8), "omitted \(omitted)")
+                #expect(record.label == "Other")
+            }
+        }
     }
 #endif

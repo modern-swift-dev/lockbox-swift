@@ -326,12 +326,19 @@
             }
         }
 
-        /// Creates an item when no item matches; otherwise updates matching items.
+        /// Creates the item these criteria describe, or updates it if it already exists.
         ///
         /// Attempts to add the item, then updates it if an equivalent item already exists.
         /// Criteria that don't identify the item, such as ``KeychainCriterion/accessible(_:)``,
         /// ``KeychainCriterion/accessControl(_:)``, or ``KeychainCriterion/label(_:)``, aren't
         /// used to find it: they're stored with the data, and replace the item's own.
+        ///
+        /// Only the item these criteria would create is updated. If they leave out an
+        /// identifying attribute, that's the item stored without one: criteria without an
+        /// account never change the items of `alice` or `bob`. Without an access group, it's
+        /// the item in the app's default group. Lockbox can't express everything that
+        /// identifies a key, certificate, or identity, so for those it throws
+        /// ``KeychainError/duplicateItem`` when several items match.
         ///
         /// Concurrent writers can create the same item without a duplicate-item error.
         /// A concurrent deletion between the add and update can still cause an error.
@@ -342,7 +349,7 @@
             let attributes = filter { $0.role == .attribute } + [.data(data)]
             try Self.upsert(
                 create: { () throws(KeychainError) in try create(data: data) },
-                update: { () throws(KeychainError) in try identityCriteria.update(attributes: attributes) }
+                update: { () throws(KeychainError) in try KeychainItemQuery(creating: self).update(attributes) }
             )
         }
 
