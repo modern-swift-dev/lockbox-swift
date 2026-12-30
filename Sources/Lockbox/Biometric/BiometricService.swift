@@ -2,16 +2,18 @@
     #if os(iOS) || os(macOS)
         import Foundation
         import LocalAuthentication
+        import Synchronization
 
         /// Stores and retrieves credentials in the keychain using biometric access control.
         ///
         /// `BiometricService` protects a generic-password item with the device's current
         /// biometric set. Every call to ``save(username:password:)`` and ``retrieve()``
         /// prompts for local authentication. Overlapping calls run one at a time, in order,
-        /// because they share one authentication context. Give each `BiometricService` its own
-        /// ``LocalAuthenticationService``: calls on services that share one can still cancel each
-        /// other's prompts. Cancelling the task that made a call dismisses its prompt and throws
-        /// ``BiometricServiceError/cancelled``.
+        /// because the user can answer only one prompt. Services that share a
+        /// ``LocalAuthenticationService`` don't affect each other: each keeps its own
+        /// authentication contexts. Give each service its own instance if you wrote your own
+        /// ``LocalAuthenticationServiceProtocol`` type. Cancelling the task that made a call dismisses its prompt, or ends its
+        /// wait for an earlier call, and throws ``BiometricServiceError/cancelled``.
         ///
         /// The item records the biometric state it was saved with. When the enrolled
         /// biometrics change, the keychain makes the item permanently unreadable;
@@ -76,8 +78,20 @@
             /// authentication context.
             private var isAuthenticating = false
 
-            /// Calls waiting to use the authentication context, in order.
-            private var waitingCalls: [CheckedContinuation<Void, Never>] = []
+            /// The evaluation of the call that is authenticating.
+            private var evaluation: Task<LAContext.PolicyEvaluationResult, Never>?
+
+            /// Calls waiting to use the authentication context, in order. Each is resumed with
+            /// whether it may use the context, or was cancelled.
+            private var waitingCalls: [(id: UUID, continuation: CheckedContinuation<Bool, Never>)] = []
+
+            /// How many times ``forget()`` was called. A call that started before the latest one
+            /// must not store or return credentials.
+            private var forgetCount = 0
+
+            /// Runs one store change at a time, and holds the ``forgetCount`` of the latest
+            /// removal, so a save can't store credentials after ``forget()`` removed them.
+            private nonisolated let removedForgetCount = Mutex(0)
 
             /// The biometric authentication technology supported by the device.
             public var supportedType: LABiometryType {
@@ -157,7 +171,9 @@
                 self.service = service
                 self.account = account
                 self.accessGroup = accessGroup
-                self.localAuthenticationService = localAuthenticationService
+                // Each call invalidates the context, which would dismiss another service's prompt.
+                self.localAuthenticationService = (localAuthenticationService as? LocalAuthenticationService)?
+                    .withOwnContexts() ?? localAuthenticationService
 
                 keychain = keychainOverride ?? KeychainBiometricCredentialStore(
                     password: .generic(
@@ -196,21 +212,18 @@
             ///   Cancelling the task leaves stored credentials in place, unless they're already
             ///   being replaced; the call then finishes normally.
             public func save(username: String, password: String) async throws {
-                await beginAuthenticating()
+                let startCount = forgetCount
+                try await beginAuthenticating()
                 defer { endAuthenticating() }
+                try checkCancellation(since: startCount)
                 try checkAvailability()
 
                 let authentication = localAuthenticationService
                 // A context that's already authenticated would let the keychain skip the prompt.
                 authentication.invalidate()
                 defer { authentication.invalidate() }
-                let result = await authentication.evaluate(
-                    access: Self.makeAccessControl(),
-                    // `.createItem` is approved without asking the user.
-                    operation: .useItem,
-                    reason: nil
-                )
-                try Self.checkCancellation()
+                let result = await evaluate()
+                try checkCancellation(since: startCount)
                 do {
                     switch result {
                         case .success:
@@ -223,11 +236,16 @@
                                 guard let state = authentication.biometricState else {
                                     throw BiometricServiceError.unavailable
                                 }
-                                // Never update a biometric item: an update has to read it, which
-                                // needs authentication and fails once a biometric change has
-                                // invalidated it. Deleting needs neither.
-                                try keychain.remove()
-                                try keychain.add(data: data, biometricState: state, using: context)
+                                try self.removedForgetCount.withLock { removedCount in
+                                    guard removedCount <= startCount else {
+                                        throw BiometricServiceError.cancelled
+                                    }
+                                    try Self.replaceItem(in: keychain, data: data, biometricState: state, context: context)
+                                }
+                            }
+                            // ``forget()`` removes what was just stored.
+                            guard forgetCount == startCount else {
+                                throw BiometricServiceError.cancelled
                             }
 
                         case .failed:
@@ -237,6 +255,8 @@
                             throw BiometricServiceError.from(error: error)
                     }
                 } catch {
+                    // ``forget()`` invalidates the context, which can make the keychain call fail.
+                    try checkCancellation(since: startCount)
                     if error is BiometricServiceError {
                         throw error
                     }
@@ -262,31 +282,31 @@
             ///   A cancelled task never receives the credentials, even if the user has
             ///   already authenticated.
             public func retrieve() async throws -> Credentials {
-                await beginAuthenticating()
+                let startCount = forgetCount
+                try await beginAuthenticating()
                 defer { endAuthenticating() }
+                try checkCancellation(since: startCount)
                 try checkAvailability()
                 let (keychain, authentication) = (keychain, localAuthenticationService)
-                // Don't ask the user to authenticate for credentials they can't read.
-                try await Self.performOffMainActor {
-                    try Self.checkStoredItem(keychain.storedItem(), currentState: authentication.biometricState)
+                let (storedItem, currentState) = await Self.performOffMainActor {
+                    (keychain.storedItem(), authentication.biometricState)
                 }
+                try checkCancellation(since: startCount)
+                // Don't ask the user to authenticate for credentials they can't read.
+                try Self.checkStoredItem(storedItem, currentState: currentState)
                 // A context that's already authenticated would let the keychain skip the prompt.
                 // The read below uses the context evaluated here, so the user is asked once.
                 authentication.invalidate()
                 defer { authentication.invalidate() }
-                let result = await authentication.evaluate(
-                    access: Self.makeAccessControl(),
-                    operation: .useItem,
-                    reason: nil
-                )
-                try Self.checkCancellation()
+                let result = await evaluate()
+                try checkCancellation(since: startCount)
                 do {
                     switch result {
                         case .success:
                             // Only passed on to Keychain Services, like `KeychainCriterion`'s payload.
                             nonisolated(unsafe) let context = authentication.context
                             let data = try await Self.performOffMainActor { try keychain.getData(using: context) }
-                            try Self.checkCancellation()
+                            try checkCancellation(since: startCount)
                             guard let data else {
                                 throw BiometricServiceError.noCredentials
                             }
@@ -297,6 +317,8 @@
                             throw BiometricServiceError.from(error: error)
                     }
                 } catch {
+                    // ``forget()`` invalidates the context, which can make the keychain call fail.
+                    try checkCancellation(since: startCount)
                     if error is BiometricServiceError {
                         throw error
                     }
@@ -306,18 +328,74 @@
 
             /// Removes the stored credentials and their recorded biometric state.
             ///
+            /// Calls to ``save(username:password:)`` and ``retrieve()`` that haven't finished
+            /// throw ``BiometricServiceError/cancelled``, and an open prompt is dismissed, so
+            /// none of them stores or returns credentials afterward. `forget` doesn't wait for
+            /// the prompt. This covers calls on this service, not on other services that use the
+            /// same item.
+            ///
             /// Removal errors are ignored. Call ``hasCredentials`` to inspect whether data
             /// remains accessible afterward. The keychain work runs off the main actor.
             public func forget() async {
-                let keychain = keychain
+                forgetCount += 1
+                // Covers an evaluation that hasn't started its prompt, which invalidating misses.
+                evaluation?.cancel()
+                if isAuthenticating {
+                    localAuthenticationService.invalidate()
+                }
+                let (keychain, count) = (keychain, forgetCount)
                 await Self.performOffMainActor {
-                    try? keychain.remove()
+                    self.removedForgetCount.withLock { removedCount in
+                        removedCount = max(removedCount, count)
+                        try? keychain.remove()
+                    }
                 }
             }
 
-            /// Throws if the task that made the call was cancelled.
-            private static func checkCancellation() throws(BiometricServiceError) {
-                if Task.isCancelled {
+            /// Replaces the stored item, if any.
+            ///
+            /// Never updates a biometric item: an update has to read it, which needs
+            /// authentication and fails once a biometric change has invalidated it. Deleting
+            /// needs neither.
+            private nonisolated static func replaceItem(
+                in keychain: any BiometricCredentialStore,
+                data: Data,
+                biometricState: Data,
+                context: LAContext
+            ) throws {
+                // Another service or process can add the item between the two calls.
+                for _ in 1 ... 4 {
+                    try keychain.remove()
+                    do {
+                        return try keychain.add(data: data, biometricState: biometricState, using: context)
+                    } catch KeychainError.duplicateItem {
+                        continue
+                    }
+                }
+                try keychain.remove()
+                try keychain.add(data: data, biometricState: biometricState, using: context)
+            }
+
+            /// Asks the user to authenticate, unless the call is cancelled or ``forget()`` is called.
+            private func evaluate() async -> LAContext.PolicyEvaluationResult {
+                let authentication = localAuthenticationService
+                let evaluation = Task {
+                    // `.createItem` is approved without asking the user.
+                    await authentication.evaluate(access: Self.makeAccessControl(), operation: .useItem, reason: nil)
+                }
+                self.evaluation = evaluation
+                defer { self.evaluation = nil }
+                return await withTaskCancellationHandler {
+                    await evaluation.value
+                } onCancel: {
+                    evaluation.cancel()
+                }
+            }
+
+            /// Throws if the call's task was cancelled, or ``forget()`` was called after the
+            /// call started.
+            private func checkCancellation(since startCount: Int) throws(BiometricServiceError) {
+                if Task.isCancelled || forgetCount != startCount {
                     throw .cancelled
                 }
             }
@@ -335,13 +413,36 @@
             /// Waits until no other call is using the authentication context.
             ///
             /// Each call invalidates the context when it starts and finishes, which would
-            /// cancel the prompt of a call that overlaps it.
-            private func beginAuthenticating() async {
+            /// cancel the prompt of a call that overlaps it. Throws if the task is cancelled
+            /// while it waits.
+            private func beginAuthenticating() async throws(BiometricServiceError) {
                 guard isAuthenticating else {
                     isAuthenticating = true
                     return
                 }
-                await withCheckedContinuation { waitingCalls.append($0) }
+                let id = UUID()
+                let mayAuthenticate = await withTaskCancellationHandler {
+                    await withCheckedContinuation { continuation in
+                        if Task.isCancelled {
+                            continuation.resume(returning: false)
+                        } else {
+                            waitingCalls.append((id, continuation))
+                        }
+                    }
+                } onCancel: {
+                    Task { @MainActor in self.stopWaiting(id) }
+                }
+                guard mayAuthenticate else {
+                    throw .cancelled
+                }
+            }
+
+            /// Resumes a cancelled call, unless it has already stopped waiting.
+            private func stopWaiting(_ id: UUID) {
+                guard let index = waitingCalls.firstIndex(where: { $0.id == id }) else {
+                    return
+                }
+                waitingCalls.remove(at: index).continuation.resume(returning: false)
             }
 
             /// Lets the next waiting call use the authentication context.
@@ -350,7 +451,7 @@
                     isAuthenticating = false
                 } else {
                     // `isAuthenticating` stays `true`, so no other call can start first.
-                    waitingCalls.removeFirst().resume()
+                    waitingCalls.removeFirst().continuation.resume(returning: true)
                 }
             }
 

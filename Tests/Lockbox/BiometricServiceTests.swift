@@ -3,6 +3,7 @@
         import Foundation
         import LocalAuthentication
         @testable import Lockbox
+        import Synchronization
         import Testing
 
         @Suite(.serialized)
@@ -242,9 +243,10 @@
             }
 
             @Test func `cancelling just after authentication never returns or replaces credentials`() async throws {
+                let cancelCall = Mutex<@Sendable () -> Void> {}
                 let authentication = MockLocalAuthenticationService(
                     result: .success,
-                    onApproval: { withUnsafeCurrentTask { $0?.cancel() } }
+                    onApproval: { cancelCall.withLock { $0() } }
                 )
                 let keychain = try MockBiometricCredentialStore(
                     authentication: authentication,
@@ -253,8 +255,10 @@
                 let service = makeService(authentication: authentication, keychain: keychain)
 
                 let retrieve = Task { try await service.retrieve() }
+                cancelCall.withLock { $0 = { retrieve.cancel() } }
                 let retrieveError = await #expect(throws: BiometricServiceError.self) { _ = try await retrieve.value }
                 let save = Task { try await service.save(username: "user", password: "new") }
+                cancelCall.withLock { $0 = { save.cancel() } }
                 let saveError = await #expect(throws: BiometricServiceError.self) { try await save.value }
 
                 #expect(String(describing: try #require(retrieveError)) == "cancelled")
@@ -354,6 +358,170 @@
 
                 #expect(keychain.operations.last == .remove)
                 #expect(keychain.storedItem() == .missing)
+            }
+
+            /// A `dismissesPrompts` of `false` stands for a prompt that stays open after `forget()`.
+            @Test(.timeLimit(.minutes(1)), arguments: [true, false])
+            func `forget during a save leaves nothing stored`(dismissesPrompts: Bool) async throws {
+                let authentication = MockLocalAuthenticationService(
+                    result: .success,
+                    holdsEvaluations: true,
+                    dismissesPrompts: dismissesPrompts
+                )
+                let keychain = try MockBiometricCredentialStore(
+                    authentication: authentication,
+                    item: .init(data: encoded(username: "user", password: "old"), biometricState: Data([1]))
+                )
+                let service = makeService(authentication: authentication, keychain: keychain)
+                let save = Task { try await service.save(username: "user", password: "new") }
+                try await waitUntil { authentication.isPrompting }
+                let queued = Task { try await service.save(username: "user", password: "queued") }
+                await Task.yield()
+
+                await service.forget()
+                #expect(keychain.storedItem() == .missing)
+                #expect(authentication.isPrompting == !dismissesPrompts)
+                authentication.answerPrompt()
+
+                for call in [save, queued] {
+                    let error = await #expect(throws: BiometricServiceError.self) { try await call.value }
+                    #expect(String(describing: try #require(error)) == "cancelled")
+                }
+                #expect(keychain.storedItem() == .missing)
+                #expect(authentication.evaluationCount == 1)
+            }
+
+            @Test func `credentials can be saved again after forget`() async throws {
+                let authentication = MockLocalAuthenticationService(result: .success)
+                let service = makeService(
+                    authentication: authentication,
+                    keychain: MockBiometricCredentialStore(authentication: authentication)
+                )
+                await service.forget()
+
+                try await service.save(username: "user", password: "secret")
+
+                #expect(try await service.retrieve().password == "secret")
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `cancelling a queued call leaves the others alone`() async throws {
+                let authentication = MockLocalAuthenticationService(result: .success, holdsEvaluations: true)
+                let keychain = MockBiometricCredentialStore(authentication: authentication)
+                let service = makeService(authentication: authentication, keychain: keychain)
+                let active = Task { try await service.save(username: "user", password: "active") }
+                try await waitUntil { authentication.isPrompting }
+                let cancelled = Task { try await service.save(username: "user", password: "cancelled") }
+                let last = Task { try await service.retrieve() }
+                await Task.yield()
+
+                cancelled.cancel()
+                // Finishes while the active call still waits for the user.
+                let error = await #expect(throws: BiometricServiceError.self) { try await cancelled.value }
+                #expect(String(describing: try #require(error)) == "cancelled")
+                try #require(authentication.isPrompting)
+
+                authentication.answerPrompt()
+                try await active.value
+                try await waitUntil { authentication.isPrompting }
+                authentication.answerPrompt()
+                #expect(try await last.value.password == "active")
+                #expect(authentication.evaluationCount == 2)
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `a call queued behind forget is cancelled whatever is stored`() async throws {
+                let authentication = MockLocalAuthenticationService(result: .success, holdsEvaluations: true)
+                let keychain = try MockBiometricCredentialStore(
+                    authentication: authentication,
+                    item: .init(data: encoded(username: "user", password: "old"), biometricState: Data([1]))
+                )
+                let service = makeService(authentication: authentication, keychain: keychain)
+                let active = Task { try await service.retrieve() }
+                try await waitUntil { authentication.isPrompting }
+                let queued = Task { try await service.retrieve() }
+                await Task.yield()
+
+                await service.forget()
+
+                for call in [active, queued] {
+                    let error = await #expect(throws: BiometricServiceError.self) { _ = try await call.value }
+                    #expect(String(describing: try #require(error)) == "cancelled")
+                }
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `forget before the prompt appears prevents it`() async throws {
+                let authentication = MockLocalAuthenticationService(
+                    result: .success,
+                    holdsEvaluations: true,
+                    promptsAfterInvalidation: true
+                )
+                let keychain = MockBiometricCredentialStore(authentication: authentication)
+                let service = makeService(authentication: authentication, keychain: keychain)
+                let save = Task { try await service.save(username: "user", password: "new") }
+                try await waitUntil { authentication.isStarting }
+
+                await service.forget()
+
+                let error = await #expect(throws: BiometricServiceError.self) { try await save.value }
+                #expect(String(describing: try #require(error)) == "cancelled")
+                #expect(authentication.evaluationCount == 0)
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `forget while a save is storing cancels the save`() async throws {
+                let authentication = MockLocalAuthenticationService(result: .success)
+                let keychain = MockBiometricCredentialStore(authentication: authentication)
+                let service = makeService(authentication: authentication, keychain: keychain)
+                keychain.onAdd = {
+                    let forgetting = DispatchSemaphore(value: 0)
+                    Task { @MainActor in
+                        forgetting.signal()
+                        await service.forget()
+                    }
+                    forgetting.wait()
+                }
+
+                let error = await #expect(throws: BiometricServiceError.self) {
+                    try await service.save(username: "user", password: "new")
+                }
+
+                #expect(String(describing: try #require(error)) == "cancelled")
+                await service.forget()
+                #expect(keychain.storedItem() == .missing)
+            }
+
+            @Test(.timeLimit(.minutes(1))) func `services that share authentication keep each other's prompts open`() async throws {
+                let contexts = Mutex<[FaceIDContext]>([])
+                let shared = LocalAuthenticationService(reason: "Test", mode: .normal, createContext: {
+                    let context = FaceIDContext()
+                    contexts.withLock { $0.append(context) }
+                    return context
+                })
+                let store = MockBiometricCredentialStore(authentication: MockLocalAuthenticationService())
+                let services = (1 ... 2).map { _ in
+                    BiometricService(service: "Shared", localAuthenticationService: shared, keychainOverride: store)
+                }
+                let promptCount = { contexts.withLock { $0.count { $0.isPrompting } } }
+
+                let first = Task { try await services[0].save(username: "user", password: "first") }
+                try await waitUntil { promptCount() == 1 }
+                let second = Task { try await services[1].save(username: "user", password: "second") }
+                try await waitUntil { promptCount() == 2 }
+                await services[1].forget()
+                _ = await second.result
+                #expect(promptCount() == 1)
+
+                await services[0].forget()
+                _ = await first.result
+                #expect(promptCount() == 0)
+            }
+
+            @Test func `save succeeds when another service saves the same item`() async throws {
+                let authentication = MockLocalAuthenticationService(result: .success)
+                let keychain = MockBiometricCredentialStore(authentication: authentication, competingAdds: 2)
+                let service = makeService(authentication: authentication, keychain: keychain)
+
+                try await service.save(username: "user", password: "mine")
+
+                #expect(try await service.retrieve().password == "mine")
             }
 
             @Test func `failed add is reported`() async {
@@ -614,7 +782,6 @@
 
             enum StorageError: Error {
                 case addFailed
-                case duplicateItem
                 case invalidatedByBiometricChange
             }
 
@@ -629,9 +796,18 @@
             private let storedItemOverride: StoredBiometricItem?
             private let lock = NSLock()
             private var item: Item?
+            /// How many adds another service still gets in just before this one's.
+            private var competingAdds: Int
             private var recordedOperations: [Operation] = []
             private var contextsUsedForReads: [LAContext] = []
             private var mainThreadAccesses = 0
+            private var addHandler: @Sendable () -> Void = {}
+
+            /// Runs before each add, on the thread that adds.
+            var onAdd: @Sendable () -> Void {
+                get { lock.withLock { addHandler } }
+                set { lock.withLock { addHandler = newValue } }
+            }
 
             var operations: [Operation] {
                 lock.withLock { recordedOperations }
@@ -662,11 +838,13 @@
                 authentication: MockLocalAuthenticationService,
                 item: Item? = nil,
                 failsAdds: Bool = false,
+                competingAdds: Int = 0,
                 storedItemOverride: StoredBiometricItem? = nil
             ) {
                 self.authentication = authentication
                 self.item = item
                 self.failsAdds = failsAdds
+                self.competingAdds = competingAdds
                 self.storedItemOverride = storedItemOverride
             }
 
@@ -702,14 +880,19 @@
 
             /// Adds like `SecItemAdd`: fails when an item already exists.
             func add(data: Data, biometricState: Data, using _: LAContext) throws {
+                onAdd()
                 try lock.withLock {
                     noteThread()
                     recordedOperations.append(.add(afterEvaluations: authentication.evaluationCount))
                     if failsAdds {
                         throw StorageError.addFailed
                     }
+                    if competingAdds > 0 {
+                        competingAdds -= 1
+                        item = Item(data: Data(), biometricState: biometricState)
+                    }
                     if item != nil {
-                        throw StorageError.duplicateItem
+                        throw KeychainError.duplicateItem
                     }
                     item = Item(data: data, biometricState: biometricState)
                 }
@@ -724,6 +907,36 @@
             }
         }
 
+        /// A Face ID context that prompts until it's invalidated, without showing anything.
+        private final class FaceIDContext: LAContext, @unchecked Sendable {
+            private let lock = NSLock()
+            private var reply: ((Bool, any Error?) -> Void)?
+
+            var isPrompting: Bool {
+                lock.withLock { reply != nil }
+            }
+
+            override var biometryType: LABiometryType {
+                .faceID
+            }
+
+            override func canEvaluatePolicy(_: LAPolicy, error _: NSErrorPointer) -> Bool {
+                true
+            }
+
+            override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, any Error?) -> Void) {
+                lock.withLock { self.reply = reply }
+            }
+
+            override func invalidate() {
+                let finished = lock.withLock {
+                    defer { reply = nil }
+                    return reply
+                }
+                finished?(false, LAError(.appCancel))
+            }
+        }
+
         private final class MockLocalAuthenticationService: LocalAuthenticationServiceProtocol, @unchecked Sendable {
             let supportedType: LABiometryType
             let isConfigured: Bool
@@ -734,8 +947,17 @@
             private var state: Data?
             private let reportedAvailabilityError: LAError?
             private let holdsEvaluations: Bool
+            private let dismissesPrompts: Bool
+            private let promptsAfterInvalidation: Bool
+            private var invalidations = 0
+            private var starting = false
             private let onApproval: @Sendable () -> Void
             private var prompt: CheckedContinuation<LAContext.PolicyEvaluationResult, Never>?
+
+            /// Whether an evaluation waits for an invalidation before it prompts.
+            var isStarting: Bool {
+                lock.withLock { starting }
+            }
 
             /// Whether an evaluation is waiting for ``answerPrompt()``.
             var isPrompting: Bool {
@@ -781,10 +1003,14 @@
                 biometricState: Data? = Data([1]),
                 availabilityError: LAError? = nil,
                 holdsEvaluations: Bool = false,
+                dismissesPrompts: Bool = true,
+                promptsAfterInvalidation: Bool = false,
                 onApproval: @escaping @Sendable () -> Void = {}
             ) {
                 reportedAvailabilityError = availabilityError
                 self.onApproval = onApproval
+                self.dismissesPrompts = dismissesPrompts
+                self.promptsAfterInvalidation = promptsAfterInvalidation
                 self.holdsEvaluations = holdsEvaluations
                 self.supportedType = supportedType
                 self.isConfigured = isConfigured
@@ -809,6 +1035,18 @@
                 guard operation != .createItem else {
                     return .success
                 }
+                if promptsAfterInvalidation {
+                    let count = lock.withLock {
+                        starting = true
+                        return invalidations
+                    }
+                    while lock.withLock({ invalidations == count }) {
+                        await Task.yield()
+                    }
+                    guard !Task.isCancelled else {
+                        return .underlying(LAError(.appCancel))
+                    }
+                }
                 lock.withLock { contextsEvaluated.append(currentContext) }
                 guard holdsEvaluations else {
                     onApproval()
@@ -829,10 +1067,13 @@
             /// Like `LAContext`, cancels the evaluation in progress.
             func invalidate() {
                 lock.withLock {
+                    invalidations += 1
                     currentContext.invalidate()
                     currentContext = LAContext()
                 }
-                finishPrompt(with: .underlying(LAError(.appCancel)))
+                if dismissesPrompts {
+                    finishPrompt(with: .underlying(LAError(.appCancel)))
+                }
             }
         }
     #endif

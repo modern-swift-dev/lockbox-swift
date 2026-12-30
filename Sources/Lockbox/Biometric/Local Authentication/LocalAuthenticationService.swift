@@ -110,6 +110,17 @@
                 )
             }
 
+            /// A service with the same settings that shares no context with this one.
+            func withOwnContexts() -> LocalAuthenticationService {
+                LocalAuthenticationService(
+                    reason: reason,
+                    fallbackTitle: fallbackTitle,
+                    cancelTitle: cancelTitle,
+                    mode: mode,
+                    createContext: createContext
+                )
+            }
+
             private static func configure(
                 _ context: LAContext,
                 reason: String,

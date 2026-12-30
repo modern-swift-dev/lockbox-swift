@@ -43,6 +43,9 @@
             func retrieve() async throws -> BiometricService.Credentials
 
             /// Removes the protected credentials, off the main actor.
+            ///
+            /// Unfinished saves and retrievals are cancelled, so they can't store or return
+            /// credentials afterward.
             func forget() async
         }
     #endif
