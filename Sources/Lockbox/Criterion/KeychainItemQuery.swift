@@ -2,14 +2,14 @@
     import Foundation
     import Security
 
-    /// A query for the one item that some criteria create.
+    /// A query for one exact item: the one that some criteria create, or one a search returned.
     ///
     /// Keychain Services matches any value for an attribute missing from a query, but stores
     /// an empty one when it's missing from a new item. This query names those empty values, so
     /// it can't match an item that merely shares the attributes the criteria do set.
     struct KeychainItemQuery {
 
-        private let query: [CFString: Any]
+        private var query: [CFString: Any]
         private let securityClass: KeychainCriterion.SecurityClass?
         private let usesLoginKeychain: Bool
 
@@ -21,6 +21,31 @@
 
         /// - Parameter criteria: The criteria the item is created with.
         init(creating criteria: [KeychainCriterion]) throws(KeychainError) {
+            self.init(identity: criteria.identityCriteria.query as? [CFString: Any] ?? [:], criteria: criteria)
+            if !usesLoginKeychain, query[kSecAttrAccessGroup] == nil {
+                query[kSecAttrAccessGroup] = try DefaultAccessGroup.name(
+                    usesDataProtectionKeychain: query[kSecUseDataProtectionKeychain] as? Bool == true
+                )
+            }
+        }
+
+        /// - Parameters:
+        ///   - item: The attributes of an item a search returned. Their stored values identify it
+        ///     exactly, even when criteria can't express them.
+        ///   - criteria: The criteria that give the item's class and configure its operations.
+        init(listed item: [String: AnyObject], criteria: [KeychainCriterion]) {
+            let identityAttributes = [
+                kSecAttrAccessGroup, kSecAttrSynchronizable, kSecAttrAccount, kSecAttrService, kSecAttrSecurityDomain,
+                kSecAttrServer, kSecAttrProtocol, kSecAttrAuthenticationType, kSecAttrPort, kSecAttrPath
+            ]
+            var identity = criteria.filter { $0.role == .operation }.query as? [CFString: Any] ?? [:]
+            for attribute in identityAttributes {
+                identity[attribute] = item[attribute as String]
+            }
+            self.init(identity: identity, criteria: criteria)
+        }
+
+        private init(identity: [CFString: Any], criteria: [KeychainCriterion]) {
             securityClass = criteria.reduce(nil) { current, criterion in
                 if case let .securityClass(value) = criterion {
                     value
@@ -28,10 +53,8 @@
                     current
                 }
             }
-            let given = criteria.identityCriteria.query as? [CFString: Any] ?? [:]
-            let usesDataProtectionKeychain = given[kSecUseDataProtectionKeychain] as? Bool == true
             #if os(macOS)
-                usesLoginKeychain = !usesDataProtectionKeychain
+                usesLoginKeychain = identity[kSecUseDataProtectionKeychain] as? Bool != true
             #else
                 usesLoginKeychain = false
             #endif
@@ -58,18 +81,43 @@
                      nil:
                     break
             }
-            if !usesLoginKeychain, given[kSecAttrAccessGroup] == nil {
-                defaults[kSecAttrAccessGroup] = try DefaultAccessGroup.name(
-                    usesDataProtectionKeychain: usesDataProtectionKeychain
-                )
-            }
-
-            var query = defaults.merging(given) { $1 }
+            query = defaults.merging(identity) { $1 }
+            query[kSecClass] = securityClass?.queryValue
             // An item created with any synchronizability is device-only.
             if query[kSecAttrSynchronizable] as? Bool != true {
                 query[kSecAttrSynchronizable] = false
             }
-            self.query = query
+        }
+
+        /// Adds the item.
+        func create(data: Data) throws(KeychainError) {
+            let status = KeychainServices.add(query.merging([kSecValueData: data]) { $1 } as CFDictionary)
+            if !status.isSuccessful {
+                throw KeychainError(status: status)
+            }
+        }
+
+        /// Reads the item's attributes and data, or returns `nil` when it doesn't exist.
+        func retrieve() throws(KeychainError) -> KeychainRecord? {
+            let options: [CFString: Any] = [kSecMatchLimit: kSecMatchLimitOne, kSecReturnAttributes: true, kSecReturnData: true]
+            do throws(KeychainError) {
+                var result: AnyObject?
+                let status = try KeychainServices.copyMatching(exactQuery().merging(options) { $1 } as CFDictionary, &result)
+                if !status.isSuccessful {
+                    throw KeychainError(status: status)
+                }
+                return (result as? [String: AnyObject]).map { KeychainRecord($0) }
+            } catch .itemNotFound {
+                return nil
+            }
+        }
+
+        /// Deletes the item.
+        func delete() throws(KeychainError) {
+            let status = try KeychainServices.delete(exactQuery() as CFDictionary)
+            if !status.isSuccessful {
+                throw KeychainError(status: status)
+            }
         }
 
         /// Replaces the given attributes of the item.

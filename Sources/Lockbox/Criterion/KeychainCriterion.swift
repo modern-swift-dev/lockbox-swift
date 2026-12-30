@@ -197,6 +197,11 @@
     extension KeychainCriterion {
         /// Returns attribute records for every item matching a find-all query.
         static func records(matching criteria: [KeychainCriterion]) throws(KeychainError) -> [KeychainRecord] {
+            try items(matching: criteria).map { KeychainRecord($0) }
+        }
+
+        /// Returns the attributes of every item matching a find-all query, as stored.
+        static func items(matching criteria: [KeychainCriterion]) throws(KeychainError) -> [[String: AnyObject]] {
             // Fetch matching items from the keychain.
             var queryResult: AnyObject?
             let status = KeychainServices.copyMatching(criteria.query, &queryResult)
@@ -209,13 +214,7 @@
                 throw KeychainError(status: status)
             }
 
-            // Cast the query result to an array of dictionaries.
-            guard let resultData = queryResult as? [[String: AnyObject]] else {
-                return []
-            }
-
-            // All account for this service / access group
-            return resultData.compactMap { KeychainRecord($0) }
+            return queryResult as? [[String: AnyObject]] ?? []
         }
 
         /// The query used by ``findAll(type:service:accessGroup:accessibility:useDataProtectionKeychain:)``.

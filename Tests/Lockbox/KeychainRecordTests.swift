@@ -18,8 +18,8 @@
                 kSecAttrAccessGroup as String: "group" as NSString,
                 kSecAttrSynchronizable as String: NSNumber(value: false)
             ]
-            let record = KeychainRecord(attributes)
-            let query = try #require(record.internetPasswordCriteria.query as? [String: AnyObject])
+            let handle = try #require(KeychainPassword.internetPasswords(from: [attributes], useDataProtectionKeychain: false).first)
+            let query = try #require(handle.criteria.query as? [String: AnyObject])
             #expect(NSDictionary(dictionary: query).isEqual(to: attributes))
         }
 

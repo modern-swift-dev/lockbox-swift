@@ -146,8 +146,10 @@
 
         /// Returns handles for the internet-password items the app can access.
         ///
-        /// Returned handles preserve the stored identity attributes directly, including
-        /// protocols that cannot be represented by the URL convenience API. On macOS, the
+        /// Each returned handle targets exactly the item it was listed for, including items
+        /// that a URL can't describe, such as ones other apps saved without an authentication
+        /// type. After the item is deleted, reading its handle returns `nil`, and setting it
+        /// creates the same item again. On macOS, the
         /// login keychain also contains internet passwords saved by other apps, so narrow
         /// the search with `server` or `securityDomain`.
         ///
@@ -175,8 +177,10 @@
                 accessGroup: accessGroup,
                 useDataProtectionKeychain: useDataProtectionKeychain
             )
-            let records = try KeychainCriterion.records(matching: criteria)
-            return internetPasswords(from: records, useDataProtectionKeychain: useDataProtectionKeychain)
+            return try internetPasswords(
+                from: KeychainCriterion.items(matching: criteria),
+                useDataProtectionKeychain: useDataProtectionKeychain
+            )
         }
     }
 
@@ -203,16 +207,29 @@
             return criteria + options(useDataProtectionKeychain: useDataProtectionKeychain, contextProvider: nil)
         }
 
-        /// Builds handles from the stored identity attributes of each record.
+        /// Builds handles that target exactly the listed items.
         static func internetPasswords(
-            from records: [KeychainRecord],
+            from items: [[String: AnyObject]],
             useDataProtectionKeychain: Bool
         ) -> [KeychainPassword] {
-            records.map {
-                KeychainPassword(
-                    criteria: $0.internetPasswordCriteria
-                        + options(useDataProtectionKeychain: useDataProtectionKeychain, contextProvider: nil)
-                )
+            items.map { item in
+                let record = KeychainRecord(item)
+                var criteria: [KeychainCriterion] = [
+                    .securityClass(.internetPassword),
+                    .securityDomain(record.securityDomain),
+                    .account(record.account),
+                    .urlHost(record.urlHost ?? ""),
+                    .urlPort(record.urlPort ?? 0),
+                    .urlPath(record.urlPath ?? ""),
+                    .urlScheme(.from(record.urlScheme ?? "")),
+                    .urlAuthenticationType(record.authenticationType ?? .other("")),
+                    .synchronizable(record.synchronizable ?? false)
+                ]
+                if let accessGroup = record.accessGroup {
+                    criteria.append(.accessGroup(accessGroup))
+                }
+                criteria += options(useDataProtectionKeychain: useDataProtectionKeychain, contextProvider: nil)
+                return KeychainPassword(criteria: criteria, listedItem: item)
             }
         }
 

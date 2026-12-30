@@ -61,12 +61,31 @@
         /// The criteria include the item's keychain class and identifying attributes,
         /// such as its service and account. They do not include the item's stored data
         /// or the write-only ``attributes``.
+        ///
+        /// For a handle returned by a search, they describe the item as closely as criteria
+        /// can, but the handle always targets exactly the listed item. The two differ for
+        /// unusual items, such as one whose account isn't text.
         public let criteria: [KeychainCriterion]
 
         /// Attributes applied when the item is written but never used to find it.
         ///
         /// They're applied when the item is created and replaced when it's updated.
         public let attributes: [KeychainCriterion]
+
+        /// The item a search returned, for handles that come from one.
+        private let listedItem: ListedItem?
+
+        /// The stored attributes of an item found by a search.
+        ///
+        /// They're property list values that Lockbox never mutates, so sharing them is safe.
+        private struct ListedItem: @unchecked Sendable {
+            let attributes: [String: AnyObject]
+        }
+
+        /// The exact query for the listed item, or `nil` for handles described by criteria.
+        private var listedItemQuery: KeychainItemQuery? {
+            listedItem.map { KeychainItemQuery(listed: $0.attributes, criteria: criteria) }
+        }
 
         /// Creates a handle from explicit keychain criteria.
         ///
@@ -82,6 +101,18 @@
         public init(criteria: [KeychainCriterion], attributes: [KeychainCriterion] = []) {
             self.criteria = criteria
             self.attributes = attributes
+            listedItem = nil
+        }
+
+        /// Creates a handle for an item found by a search.
+        ///
+        /// - Parameters:
+        ///   - criteria: The closest description of the item that criteria can give.
+        ///   - listedItem: The item's stored attributes, which identify it exactly.
+        init(criteria: [KeychainCriterion], listedItem: [String: AnyObject]) {
+            self.criteria = criteria
+            attributes = []
+            self.listedItem = ListedItem(attributes: listedItem)
         }
 
         /// Deletes the keychain item matching ``criteria``.
@@ -93,14 +124,21 @@
         ///   matching item.
         public func remove() throws(KeychainError) {
             do throws(KeychainError) {
-                try criteria.delete()
+                if let listedItemQuery {
+                    try listedItemQuery.delete()
+                } else {
+                    try criteria.delete()
+                }
             } catch .itemNotFound {
                 return
             }
         }
 
         func retrieve() throws(KeychainError) -> KeychainRecord? {
-            try criteria.retrieve()
+            if let listedItemQuery {
+                return try listedItemQuery.retrieve()
+            }
+            return try criteria.retrieve()
         }
 
         /// The criteria used to create a new item.
@@ -145,7 +183,13 @@
 
         /// Creates the item, or updates it when an equivalent item already exists.
         func write(data: Data) throws(KeychainError) {
-            try createCriteria.createOrUpdate(data: data)
+            guard let listedItemQuery else {
+                return try createCriteria.createOrUpdate(data: data)
+            }
+            try [KeychainCriterion].upsert(
+                create: { () throws(KeychainError) in try listedItemQuery.create(data: data) },
+                update: { () throws(KeychainError) in try listedItemQuery.update([.data(data)]) }
+            )
         }
     }
 

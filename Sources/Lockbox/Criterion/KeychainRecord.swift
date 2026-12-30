@@ -106,25 +106,6 @@
                 authenticationType = nil
             }
         }
-
-        /// Rebuilds the item's primary key without passing its attributes through a URL.
-        var internetPasswordCriteria: [KeychainCriterion] {
-            var criteria: [KeychainCriterion] = [
-                .securityClass(.internetPassword),
-                .securityDomain(securityDomain),
-                .account(account),
-                .urlHost(urlHost ?? ""),
-                .urlPort(urlPort ?? 0),
-                .urlPath(urlPath ?? ""),
-                .urlScheme(.from(urlScheme ?? "")),
-                .urlAuthenticationType(authenticationType ?? .other("")),
-                .synchronizable(synchronizable ?? false)
-            ]
-            if let accessGroup {
-                criteria.append(.accessGroup(accessGroup))
-            }
-            return criteria
-        }
     }
 
 #endif

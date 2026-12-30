@@ -59,19 +59,19 @@
         }
 
         @Test func `generic password handles keep record synchronizability`() throws {
-            let records = [
-                KeychainRecord([
+            let items: [[String: AnyObject]] = [
+                [
                     kSecAttrAccount as String: "synced" as AnyObject,
                     kSecAttrSynchronizable as String: kCFBooleanTrue
-                ]),
-                KeychainRecord([
+                ],
+                [
                     kSecAttrAccount as String: "local" as AnyObject,
                     kSecAttrSynchronizable as String: kCFBooleanFalse
-                ])
+                ]
             ]
 
             let handles = KeychainPassword.genericPasswords(
-                from: records,
+                from: items,
                 service: "com.example.findall",
                 useDataProtectionKeychain: false
             )
@@ -85,15 +85,15 @@
         }
 
         @Test func `generic password handles target only their own access group`() throws {
-            let records = ["group.example.one", "group.example.two"].map {
-                KeychainRecord([
+            let items: [[String: AnyObject]] = ["group.example.one", "group.example.two"].map {
+                [
                     kSecAttrAccount as String: "shared-account" as AnyObject,
                     kSecAttrAccessGroup as String: $0 as AnyObject
-                ])
+                ]
             }
 
             let handles = KeychainPassword.genericPasswords(
-                from: records,
+                from: items,
                 service: "com.example.findall",
                 useDataProtectionKeychain: false
             )
@@ -109,10 +109,10 @@
         }
 
         @Test func `generic password handle without record access group is unscoped`() throws {
-            let records = [KeychainRecord([kSecAttrAccount as String: "user" as AnyObject])]
+            let items: [[String: AnyObject]] = [[kSecAttrAccount as String: "user" as AnyObject]]
 
             let handles = KeychainPassword.genericPasswords(
-                from: records,
+                from: items,
                 service: "com.example.findall",
                 useDataProtectionKeychain: false
             )
@@ -122,12 +122,12 @@
         }
 
         @Test func `found handles keep data protection keychain choice`() throws {
-            let records = [KeychainRecord([kSecAttrAccount as String: "user" as AnyObject])]
+            let items: [[String: AnyObject]] = [[kSecAttrAccount as String: "user" as AnyObject]]
             let handles = KeychainPassword.genericPasswords(
-                from: records,
+                from: items,
                 service: "com.example.findall",
                 useDataProtectionKeychain: true
-            ) + KeychainPassword.internetPasswords(from: records, useDataProtectionKeychain: true)
+            ) + KeychainPassword.internetPasswords(from: items, useDataProtectionKeychain: true)
 
             for handle in handles {
                 let query = try #require(handle.criteria.query as? [String: AnyObject])

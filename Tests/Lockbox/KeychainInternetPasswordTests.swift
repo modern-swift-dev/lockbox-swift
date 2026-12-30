@@ -36,6 +36,38 @@
             #expect(try !criteria.exists())
         }
 
+        /// Other apps save internet passwords without an authentication type.
+        @Test(.requiresKeychain) func `listed handle targets an item without an authentication type`() throws {
+            let host = "\(UUID().uuidString.lowercased()).invalid"
+            let bare: [KeychainCriterion] = [.securityClass(.internetPassword), .account("user"), .urlHost(host)]
+            let typed = bare + [.urlAuthenticationType(.httpBasic)]
+            defer {
+                try? bare.delete()
+            }
+            try typed.create(data: Data("typed".utf8))
+            try bare.create(data: Data("original".utf8))
+            func handle() throws -> KeychainPassword {
+                try #require(try KeychainPassword.allInternetPassword(server: host).first { try $0.getString() != "typed" })
+            }
+
+            let listed = try handle()
+            #expect(try listed.getString() == "original")
+            try listed.set(string: "updated")
+            #expect(try listed.getString() == "updated")
+            #expect(try KeychainPassword.allInternetPassword(server: host).count == 2)
+
+            try listed.remove()
+            #expect(try listed.getString() == nil)
+            try listed.remove()
+            #expect(try KeychainPassword.allInternetPassword(server: host).map { try $0.getString() } == ["typed"])
+
+            // Setting a listed handle after its item is gone creates the same item again.
+            try listed.set(string: "again")
+            #expect(try listed.getString() == "again")
+            #expect(try handle().getString() == "again")
+            #expect(try typed.retrieve()?.data == Data("typed".utf8))
+        }
+
         private let testDomain = "com.slkeychain.internet.\(UUID().uuidString)"
 
         private func cleanup(securityDomain: String, account: String, url: URL) {

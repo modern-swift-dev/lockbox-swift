@@ -302,4 +302,76 @@ import Testing
             try password.criteria.create(data: Data("second".utf8))
         }
     }
+
+    /// Identity attributes other apps in the access group can store, which `String` and enum
+    /// criteria can't express.
+    @Test func `listed generic handle targets exactly its item`() throws {
+        let identities: [[CFString: Any]] = [
+            [kSecAttrAccount: Data([1, 0xFF, 2])],
+            [kSecAttrAccount: Data("text".utf8)],
+            [kSecAttrAccount: 42],
+            [kSecAttrAccount: "before\u{0}after"],
+            [:]
+        ]
+        for identity in identities {
+            let item = identity.merging([kSecClass: kSecClassGenericPassword, kSecAttrService: service]) { $1 }
+            // As a string, an unreadable account looks like a missing one.
+            let similarAccount: [CFString: Any] = identity.isEmpty ? [kSecAttrAccount: "similar"] : [:]
+            let similar = similarAccount.merging([kSecClass: kSecClassGenericPassword, kSecAttrService: service]) { $1 }
+            try checkListedHandle(of: item, similar: similar) { try KeychainPassword.allGenericPassword(service: service) }
+        }
+    }
+
+    @Test func `listed internet handle targets exactly its item`() throws {
+        let identities: [[CFString: Any]] = [
+            [kSecAttrAccount: Data([1, 0xFF, 2])],
+            [kSecAttrServer: Data("example.invalid".utf8)],
+            [kSecAttrPath: 7],
+            [kSecAttrProtocol: 1234],
+            [kSecAttrAuthenticationType: 5678],
+            [kSecAttrAuthenticationType: Data([9])],
+            [:]
+        ]
+        for identity in identities {
+            let item = identity.merging([kSecClass: kSecClassInternetPassword, kSecAttrSecurityDomain: service]) { $1 }
+            let similar = [
+                kSecClass: kSecClassInternetPassword, kSecAttrSecurityDomain: service,
+                kSecAttrAuthenticationType: kSecAttrAuthenticationTypeDefault, kSecAttrProtocol: kSecAttrProtocolHTTPS
+            ] as [CFString: Any]
+            try checkListedHandle(of: item, similar: similar) { try KeychainPassword.allInternetPassword(securityDomain: service) }
+        }
+    }
+
+    private func checkListedHandle(
+        of item: [CFString: Any],
+        similar: [CFString: Any],
+        list: () throws -> [KeychainPassword]
+    ) throws {
+        func add(_ attributes: [CFString: Any], _ value: String) throws {
+            let status = SecItemAdd(attributes.merging([kSecValueData: Data(value.utf8)]) { $1 } as CFDictionary, nil)
+            try #require(status == errSecSuccess)
+        }
+        func values() throws -> [String] {
+            try list().map { try $0.getString() ?? "nil" }.sorted()
+        }
+        defer {
+            // Matches both items: they share the class and the service or security domain.
+            SecItemDelete(item.filter { [kSecClass, kSecAttrService, kSecAttrSecurityDomain].contains($0.key) } as CFDictionary)
+        }
+        try add(similar, "similar")
+        try add(item, "original")
+        #expect(try values() == ["original", "similar"])
+        let handle = try #require(try list().first { try $0.getString() == "original" })
+
+        try handle.set(string: "updated")
+        #expect(try values() == ["similar", "updated"])
+
+        try handle.remove()
+        #expect(try values() == ["similar"])
+        #expect(try handle.getString() == nil)
+
+        try handle.set(string: "again")
+        #expect(try values() == ["again", "similar"])
+        #expect(try handle.getString() == "again")
+    }
 }

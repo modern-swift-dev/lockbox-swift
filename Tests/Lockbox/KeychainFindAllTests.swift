@@ -75,5 +75,20 @@
 
             #expect(passwords.count >= 2)
         }
+
+        @Test(.requiresKeychain) func `listed handle targets an account with a NUL character`() throws {
+            let account = "before\u{0}after"
+            let password = KeychainPassword.generic(service: testService, account: account)
+            defer { cleanup(service: testService, account: account) }
+            try password.set(string: "original")
+
+            let listed = try #require(try KeychainPassword.allGenericPassword(service: testService).first)
+            #expect(try listed.getString() == "original")
+            try listed.set(string: "updated")
+            #expect(try password.getString() == "updated")
+            #expect(try KeychainPassword.allGenericPassword(service: testService).count == 1)
+            try listed.remove()
+            #expect(try password.getString() == nil)
+        }
     }
 #endif

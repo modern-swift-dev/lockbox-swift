@@ -120,12 +120,11 @@
 
         /// Returns handles for all generic-password items in a service.
         ///
-        /// The search includes synchronizable and device-only items. The returned handles
-        /// preserve each matching item's account, synchronizability, and own access group,
-        /// so each handle targets exactly one item even when the same account exists in
-        /// several access groups. If the keychain doesn't report an item's access group,
-        /// its handle has no access group. Use the handles to retrieve, update, or delete
-        /// individual items.
+        /// The search includes synchronizable and device-only items. Each returned handle
+        /// targets exactly the item it was listed for, even when the same account exists in
+        /// several access groups or isn't text. Use the handles to retrieve, update, or delete
+        /// individual items. After the item is deleted, reading its handle returns `nil`, and
+        /// setting it creates the same item again.
         ///
         /// - Parameters:
         ///   - service: The service namespace whose generic-password items to find.
@@ -140,14 +139,16 @@
             accessGroup: String? = nil,
             useDataProtectionKeychain: Bool = false
         ) throws(KeychainError) -> [KeychainPassword] {
-            let records = try KeychainCriterion.findAll(
+            let criteria = KeychainCriterion.findAllCriteria(
                 type: .genericPassword,
                 service: service,
                 accessGroup: accessGroup,
-                useDataProtectionKeychain: useDataProtectionKeychain
+                accessibility: nil
             )
-            return genericPasswords(
-                from: records,
+            return try genericPasswords(
+                from: KeychainCriterion.items(
+                    matching: criteria + options(useDataProtectionKeychain: useDataProtectionKeychain, contextProvider: nil)
+                ),
                 service: service,
                 useDataProtectionKeychain: useDataProtectionKeychain
             )
@@ -155,21 +156,23 @@
     }
 
     extension KeychainPassword {
-        /// Builds handles that keep each record's account, synchronizability, and access group.
+        /// Builds handles that target exactly the listed items.
         static func genericPasswords(
-            from records: [KeychainRecord],
+            from items: [[String: AnyObject]],
             service: String,
             useDataProtectionKeychain: Bool
         ) -> [KeychainPassword] {
-            records.map {
-                makeGeneric(
+            items.map { item in
+                let record = KeychainRecord(item)
+                let handle = makeGeneric(
                     service: service,
-                    account: $0.account,
-                    accessGroup: $0.accessGroup,
-                    synchronizable: $0.synchronizable,
+                    account: record.account,
+                    accessGroup: record.accessGroup,
+                    synchronizable: record.synchronizable,
                     attributes: [],
                     options: options(useDataProtectionKeychain: useDataProtectionKeychain, contextProvider: nil)
                 )
+                return KeychainPassword(criteria: handle.criteria, listedItem: item)
             }
         }
 
