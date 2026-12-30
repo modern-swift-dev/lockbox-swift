@@ -36,7 +36,8 @@
         ])
         func `known statuses map to typed cases`(status: OSStatus, expected: KeychainError) {
             let error = KeychainError(status: status)
-            #expect(error == expected)
+            // Equality compares only the status, so it can't tell a typed case from an unmapped one.
+            #expect(String(describing: error) == String(describing: expected))
             #expect(error.status == status)
         }
 

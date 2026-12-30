@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS)
+#if canImport(Security)
     import Foundation
     @testable import Lockbox
     import Testing
@@ -35,11 +35,10 @@
             #expect(status.isNotFound == false)
         }
 
-        @Test func `error message returns nil for no err`() {
-            let status: OSStatus = noErr
-            // noErr typically returns nil or a message depending on implementation
-            // We just verify it doesn't crash
-            _ = status.errorMessage
+        @Test func `error message describes no err and differs from an error's`() throws {
+            let message = try #require(noErr.errorMessage)
+            #expect(!message.isEmpty)
+            #expect(message != errSecItemNotFound.errorMessage)
         }
 
         @Test func `error message returns message for known error`() {

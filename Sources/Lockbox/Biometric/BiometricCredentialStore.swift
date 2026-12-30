@@ -70,7 +70,7 @@
 
         func storedItem() -> StoredBiometricItem {
             var result: AnyObject?
-            let status = SecItemCopyMatching(attributeQuery as CFDictionary, &result)
+            let status = KeychainServices.copyMatching(attributeQuery as CFDictionary, &result)
             return Self.storedItem(status: status, attributes: result as? [String: Any])
         }
 
@@ -93,7 +93,7 @@
         }
 
         func add(data: Data, biometricState: Data) throws {
-            let status = SecItemAdd(addQuery(data: data, biometricState: biometricState) as CFDictionary, nil)
+            let status = KeychainServices.add(addQuery(data: data, biometricState: biometricState) as CFDictionary)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }

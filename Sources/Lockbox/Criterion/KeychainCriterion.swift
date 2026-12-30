@@ -198,9 +198,7 @@
         static func records(matching criteria: [KeychainCriterion]) throws(KeychainError) -> [KeychainRecord] {
             // Fetch matching items from the keychain.
             var queryResult: AnyObject?
-            let status = withUnsafeMutablePointer(to: &queryResult) {
-                SecItemCopyMatching(criteria.query, UnsafeMutablePointer($0))
-            }
+            let status = KeychainServices.copyMatching(criteria.query, &queryResult)
 
             if status.isNotFound {
                 return []
@@ -273,7 +271,7 @@
             var createQuery: [KeychainCriterion] = []
             createQuery.append(contentsOf: self)
             createQuery.append(.data(data))
-            let status = SecItemAdd(createQuery.query, nil)
+            let status = KeychainServices.add(createQuery.query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -313,7 +311,7 @@
 
         /// Replaces the given attributes on every item matching these criteria.
         internal func update(attributes: [KeychainCriterion]) throws(KeychainError) {
-            let status = SecItemUpdate(query, attributes.query)
+            let status = KeychainServices.update(query, attributes: attributes.query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -324,7 +322,7 @@
         /// - Throws: ``KeychainError`` if no matching
         ///   item exists or the Security framework cannot delete it.
         func delete() throws(KeychainError) {
-            let status = SecItemDelete(query)
+            let status = KeychainServices.delete(query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -373,9 +371,7 @@
 
             // Try to fetch the existing keychain item that matches the query.
             var queryResult: AnyObject?
-            let status = withUnsafeMutablePointer(to: &queryResult) {
-                SecItemCopyMatching(items.query, UnsafeMutablePointer($0))
-            }
+            let status = KeychainServices.copyMatching(items.query, &queryResult)
 
             if status.isNotFound {
                 return false
@@ -408,9 +404,7 @@
 
             // Try to fetch the existing keychain item that matches the query.
             var queryResult: AnyObject?
-            let status = withUnsafeMutablePointer(to: &queryResult) {
-                SecItemCopyMatching(items.query, UnsafeMutablePointer($0))
-            }
+            let status = KeychainServices.copyMatching(items.query, &queryResult)
 
             if status.isNotFound {
                 return nil

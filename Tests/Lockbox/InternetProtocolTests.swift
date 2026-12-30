@@ -1,4 +1,4 @@
-#if os(macOS) || os(iOS)
+#if canImport(Security)
     import Foundation
     @testable import Lockbox
     import Testing

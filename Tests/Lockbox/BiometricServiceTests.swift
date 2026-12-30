@@ -35,34 +35,40 @@
                 #expect(service.isProperlyConfigured)
             }
 
-            @Test func `unsupported device throws before evaluating authentication`() async {
+            @Test func `unsupported device throws before evaluating authentication`() async throws {
                 let localAuthentication = MockLocalAuthenticationService(
                     supportedType: .none,
                     isConfigured: true
                 )
                 let service = makeService(authentication: localAuthentication)
 
-                await #expect(throws: BiometricServiceError.self) {
+                let saveError = await #expect(throws: BiometricServiceError.self) {
                     try await service.save(username: "user@example.com", password: "secret")
                 }
-                await #expect(throws: BiometricServiceError.self) {
+                let retrieveError = await #expect(throws: BiometricServiceError.self) {
                     _ = try await service.retrieve()
                 }
+                #expect(String(describing: try #require(saveError)) == "unsupported")
+                #expect(String(describing: try #require(retrieveError)) == "unsupported")
+                #expect(localAuthentication.evaluationCount == 0)
             }
 
-            @Test func `unconfigured device throws before evaluating authentication`() async {
+            @Test func `unconfigured device throws before evaluating authentication`() async throws {
                 let localAuthentication = MockLocalAuthenticationService(
                     supportedType: .faceID,
                     isConfigured: false
                 )
                 let service = makeService(authentication: localAuthentication)
 
-                await #expect(throws: BiometricServiceError.self) {
+                let saveError = await #expect(throws: BiometricServiceError.self) {
                     try await service.save(username: "user@example.com", password: "secret")
                 }
-                await #expect(throws: BiometricServiceError.self) {
+                let retrieveError = await #expect(throws: BiometricServiceError.self) {
                     _ = try await service.retrieve()
                 }
+                #expect(String(describing: try #require(saveError)) == "unconfigured")
+                #expect(String(describing: try #require(retrieveError)) == "unconfigured")
+                #expect(localAuthentication.evaluationCount == 0)
             }
 
             /// Local Authentication reports these before showing a prompt.
