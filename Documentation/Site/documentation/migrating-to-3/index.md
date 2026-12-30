@@ -119,3 +119,18 @@ try move(lockbox2Item, to: schemeless)
 ```
 
 If you saved the item with an access group or the data protection keychain, add `.accessGroup(...)` or `.useDataProtectionKeychain` to the rebuilt criteria. The host example inherits them from `handle`.
+
+### Exact lookups since Lockbox 3.1
+
+Keychain Services matches any value for an attribute that a query leaves out. Lockbox 3.0 left out the attributes your URL or call didn't provide, so a handle could read, overwrite, or remove an item that differs only by one of them. Since 3.1.0, a missing attribute matches only items stored without it:
+
+| Handle or criterion | No longer finds |
+| --- | --- |
+| `internet(url:...)` without `securityDomain` | An item stored with a security domain |
+| An `ftp`, `ftps`, `smb`, `ssh`, or custom URL without a port, such as `ssh://example.com` | An item stored with a port |
+| An `sftp` or custom URL | An item stored with a protocol, such as the `https` item for the same host |
+| A URL without a host | An item stored with a host |
+
+Items your app saved and read with the same handle aren't affected: Lockbox stored them without those attributes too. A handle can stop finding an item that another app, another handle, or `SecItemAdd` saved. To find it again, name the attribute that was missing: pass `securityDomain:`, put the port in the URL, or add `.urlScheme(...)` to the criteria.
+
+A handle that found the wrong item in Lockbox 3.0 also wrote to it. If your app uses several security domains or ports for one account, check that each item has the secret you expect.

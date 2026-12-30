@@ -9,6 +9,7 @@ archive_directory="$output_directory/archives"
 archive_path="$output_directory/Lockbox-Documentation.zip"
 expected_archives=(Lockbox.doccarchive)
 
+cd "$repository_root"
 mkdir -p "$output_directory"
 rm -rf "$archive_directory"
 rm -f "$archive_path"

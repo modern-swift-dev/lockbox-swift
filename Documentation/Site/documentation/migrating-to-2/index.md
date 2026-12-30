@@ -46,19 +46,39 @@ On macOS, Lockbox 2 builds a different query for some URLs, so a handle may no l
 - `internet(url:...)` with a custom scheme now records an explicit port.
 - The `.url` criterion now records `http` and `https` default ports, the `/` path, and no protocol for `sftp`.
 
-Move each affected item to its new identity once:
+Move each affected item to its new identity once. Rebuild the exact identity 1.x stored instead of searching by server and account, which would also select the person's other logins on that server:
 
 ```swift
+/// Moves an item saved by Lockbox 1.x to its new identity.
+func move(_ old: KeychainPassword, to new: KeychainPassword) throws {
+    guard try new.getData() == nil, let secret = try old.getData() else { return }
+    try new.set(data: secret)
+    try old.remove()
+}
+
+// An item saved with `internet(url:...)`: Lockbox 1.x stored no protocol and no port for
+// schemes other than http and https. The later criteria replace the ones of the handle.
 let url = URL(string: "ssh://files.example.com")!
 let handle = KeychainPassword.internet(url: url, account: "person@example.com")
+let lockbox1Item = KeychainPassword(criteria: handle.criteria + [
+    .urlHost("files.example.com"), // Exactly as your app wrote it, including uppercase letters.
+    .urlScheme(.other("")),
+    .urlPort(0),
+    .securityDomain("")
+])
+try move(lockbox1Item, to: handle)
 
-if try handle.getData() == nil {
-    for old in try KeychainPassword.allInternetPassword(server: "files.example.com") {
-        let query = old.criteria.query as NSDictionary
-        guard query[kSecAttrAccount as String] as? String == "person@example.com",
-              let secret = try old.getData() else { continue }
-        try handle.set(data: secret)
-        try old.remove()
-    }
-}
+// An item saved with the `.url` criterion: Lockbox 1.x stored a port and a path only if the
+// URL had them. If yours has one, leave out `.urlPort` or `.urlPath`. For an `sftp` URL, add
+// `.urlScheme(.ftps)`.
+let item: [KeychainCriterion] = [
+    .securityClass(.internetPassword),
+    .url(URL(string: "https://example.com")!, .htmlForm),
+    .account("person@example.com"),
+    .securityDomain("")
+]
+let lockbox1CriteriaItem = item + [.urlHost("example.com"), .urlPort(0), .urlPath("")]
+try move(KeychainPassword(criteria: lockbox1CriteriaItem), to: KeychainPassword(criteria: item))
 ```
+
+If you saved the item with an access group, add `.accessGroup(...)` to both handles.

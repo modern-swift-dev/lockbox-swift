@@ -42,3 +42,17 @@ Build lower-level queries when the password factories do not express your operat
 ## [Local authentication](/docs/lockbox-swift/examples/#biometrics)
 
 Evaluate a policy and protect iOS and macOS credentials with biometrics.
+
+<a id="platform-limits"></a>
+
+## Platform limits
+
+Generic passwords, internet passwords, and keychain criteria work on macOS 15+, iOS 18+, tvOS 18+, watchOS 10+, and visionOS 1+. Some APIs have narrower availability:
+
+| API | Available on |
+| --- | --- |
+| `BiometricService`, `LocalAuthenticationService`, and the `LAContext` helpers | iOS and macOS |
+| The `contextProvider` parameter of the password factories, and the `.localAuthenticationContext` and `.localAuthenticationContextProvider` criteria | All platforms except tvOS, which has no Local Authentication |
+| `useDataProtectionKeychain` | All platforms, but it changes behavior only on macOS. See [macOS keychains](/docs/lockbox-swift/documentation/getting-started/#macos-keychains) |
+
+`BiometricService` on macOS, and the macOS data protection keychain, need an app signed with a keychain access group.
