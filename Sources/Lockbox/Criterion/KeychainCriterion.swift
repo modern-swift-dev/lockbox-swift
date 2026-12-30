@@ -9,7 +9,8 @@
     /// Combine criteria in an array, then use its operation helpers to create,
     /// update, retrieve, or delete matching items. The resulting query follows the
     /// constraints of the Security framework; provide the attributes required by
-    /// the selected ``KeychainCriterion/SecurityClass``.
+    /// the selected ``KeychainCriterion/SecurityClass``. Match limits and return options
+    /// apply only to searches: creating, updating, and deleting ignore them.
     ///
     /// Example:
     /// ```swift
@@ -19,7 +20,7 @@
     ///     .account("user@example.com"),
     ///     .accessible(.whenUnlockedThisDeviceOnly)
     /// ]
-    /// try criteria.create(data: myData)
+    /// try criteria.createOrUpdate(data: myData)
     /// ```
     ///
     /// `KeychainCriterion` is `Sendable` so criteria can be stored in sendable handles.
@@ -46,8 +47,8 @@
         /// Matches both synchronizable and device-only items
         /// (`kSecAttrSynchronizableAny`).
         ///
-        /// Use this case only in search, update, and delete queries. Keychain Services
-        /// rejects it when creating an item.
+        /// Use this case only in search, update, and delete queries. Creating an item with
+        /// it creates a device-only item.
         case synchronizableAny
 
         /// Matches the account attribute (`kSecAttrAccount`).
@@ -268,10 +269,7 @@
         /// - Throws: ``KeychainError`` if creation
         ///   fails, including when an equivalent item already exists.
         func create(data: Data) throws(KeychainError) {
-            var createQuery: [KeychainCriterion] = []
-            createQuery.append(contentsOf: self)
-            createQuery.append(.data(data))
-            let status = KeychainServices.add(createQuery.query)
+            let status = KeychainServices.add((writeCriteria + [.data(data)]).query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -311,7 +309,7 @@
 
         /// Replaces the given attributes on every item matching these criteria.
         internal func update(attributes: [KeychainCriterion]) throws(KeychainError) {
-            let status = KeychainServices.update(query, attributes: attributes.query)
+            let status = KeychainServices.update(writeCriteria.query, attributes: attributes.query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -322,7 +320,7 @@
         /// - Throws: ``KeychainError`` if no matching
         ///   item exists or the Security framework cannot delete it.
         func delete() throws(KeychainError) {
-            let status = KeychainServices.delete(query)
+            let status = KeychainServices.delete(writeCriteria.query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -331,15 +329,20 @@
         /// Creates an item when no item matches; otherwise updates matching items.
         ///
         /// Attempts to add the item, then updates it if an equivalent item already exists.
+        /// Criteria that don't identify the item, such as ``KeychainCriterion/accessible(_:)``,
+        /// ``KeychainCriterion/accessControl(_:)``, or ``KeychainCriterion/label(_:)``, aren't
+        /// used to find it: they're stored with the data, and replace the item's own.
+        ///
         /// Concurrent writers can create the same item without a duplicate-item error.
         /// A concurrent deletion between the add and update can still cause an error.
         /// - Parameter data: The bytes to create or use as replacement data.
         /// - Throws: ``KeychainError`` if the create
         ///   or update operation fails.
         func createOrUpdate(data: Data) throws(KeychainError) {
+            let attributes = filter { $0.role == .attribute } + [.data(data)]
             try Self.upsert(
                 create: { () throws(KeychainError) in try create(data: data) },
-                update: { () throws(KeychainError) in try update(data: data) }
+                update: { () throws(KeychainError) in try identityCriteria.update(attributes: attributes) }
             )
         }
 
@@ -356,6 +359,9 @@
         }
 
         /// Reports whether at least one Keychain item matches these criteria.
+        ///
+        /// An item must match every criterion, including ones that don't identify it, such as
+        /// its label.
         ///
         /// - Returns: `true` when an item is found; otherwise, `false`.
         /// - Throws: ``KeychainError`` when the
@@ -386,8 +392,10 @@
 
         /// Retrieves the first Keychain item matching these criteria.
         ///
-        /// The returned record requests both attributes and secret data. Use criteria
-        /// specific enough to identify the intended item.
+        /// The returned record requests both attributes and secret data. An item must match
+        /// every criterion, including ones that don't identify it, such as its label. Use
+        /// criteria specific enough to identify the intended item.
+        ///
         /// - Returns: The matching record, or `nil` when no item matches or the result
         ///   cannot be represented as item attributes.
         /// - Throws: ``KeychainError`` when the
