@@ -43,6 +43,10 @@ Build lower-level queries when the password factories do not express your operat
 
 Evaluate a policy and protect iOS and macOS credentials with biometrics.
 
+## [PIN-protected secrets](/docs/lockbox-swift/examples/#pin)
+
+Unlock a secret on iOS and macOS with a PIN your app asks for and a key in the Secure Enclave.
+
 <a id="platform-limits"></a>
 
 ## Platform limits
@@ -51,8 +55,8 @@ Generic passwords, internet passwords, and keychain criteria work on macOS 15+, 
 
 | API | Available on |
 | --- | --- |
-| `BiometricService`, `LocalAuthenticationService`, and the `LAContext` helpers | iOS and macOS |
+| `BiometricService`, `LocalAuthenticationService`, `PINProtectedSecret`, and the `LAContext` helpers | iOS and macOS |
 | The `contextProvider` parameter of the password factories, and the `.localAuthenticationContext` and `.localAuthenticationContextProvider` criteria | All platforms except tvOS, which has no Local Authentication |
 | `useDataProtectionKeychain` | All platforms, but it changes behavior only on macOS. See [macOS keychains](/docs/lockbox-swift/documentation/getting-started/#macos-keychains) |
 
-`BiometricService` on macOS, and the macOS data protection keychain, need an app signed with a keychain access group.
+`BiometricService` and `PINProtectedSecret` on macOS, and the macOS data protection keychain, need an app signed with a keychain access group.

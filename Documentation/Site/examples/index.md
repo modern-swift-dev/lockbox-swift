@@ -144,3 +144,47 @@ if await credentials.hasCredentials {
 
 await credentials.forget()
 ```
+
+<a id="pin"></a>
+
+## Unlock a secret with a PIN on iOS and macOS
+
+Use `PINProtectedSecret` when your app asks for a short PIN itself, for example to resume a session on a shared device. Lockbox encrypts the secret with a key that lives in the Secure Enclave. The key can't be exported, and works only with the PIN and on the device that created it.
+
+PIN-protected secret
+
+```swift
+import Foundation
+import Lockbox
+
+let session = PINProtectedSecret(
+    service: "com.example.session",
+    account: "worker-42"
+)
+
+// At sign-in
+try session.save(Data("session-token".utf8), pin: "483920")
+
+// Later
+do {
+    let token = try session.unlock(pin: "483920")
+    print(token.count)
+} catch .wrongPIN {
+    // Count the attempt. After three in a row, call session.remove() and sign in again.
+}
+
+try session.changePIN(from: "483920", to: "175306")
+try session.remove()
+```
+
+A PIN has at least 6 digits. `changePIN(from:to:)` keeps the secret, and `remove()` needs no PIN. Check `PINProtectedSecret.isAvailable` before you offer a PIN: a device without a Secure Enclave can't save one.
+
+### What the PIN protects against
+
+The PIN protects the secret from someone who holds the unlocked device. The encrypted secret can't be attacked elsewhere, isn't readable while the device is locked, and doesn't move to a new device, even through a backup.
+
+**Your app must limit the attempts.** Neither the system nor Lockbox does, and a 6-digit PIN has only a million values. Count each `.wrongPIN`, keep the count where restarting the app doesn't reset it, such as in another keychain item, and remove the secret after a few in a row.
+
+The PIN doesn't protect against code that runs inside your app or on a compromised device, because such code can skip your limit.
+
+The simulator emulates the Secure Enclave without protecting the key, so use it only to develop and test.
