@@ -36,6 +36,45 @@
             SecItemDelete(searching(query))
         }
 
+        /// Updates every matching item.
+        static func updateAll(_ query: CFDictionary, attributes: CFDictionary) -> OSStatus {
+            forEachMatch(query) { update($0, attributes: attributes) }
+        }
+
+        /// Deletes every matching item.
+        static func deleteAll(_ query: CFDictionary) -> OSStatus {
+            forEachMatch(query, perform: delete)
+        }
+
+        /// Performs an operation that should reach every match of `query`.
+        ///
+        /// The data protection keychain does so by itself, and rejects a match limit. The login
+        /// keychain changes only the first match, so this performs the operation on each one.
+        private static func forEachMatch(_ query: CFDictionary, perform: (CFDictionary) -> OSStatus) -> OSStatus {
+            #if os(macOS)
+                guard var search = query as? [CFString: Any], search[kSecUseDataProtectionKeychain] as? Bool != true else {
+                    return perform(query)
+                }
+                search[kSecMatchLimit] = kSecMatchLimitAll
+                search[kSecReturnPersistentRef] = true
+                var references: AnyObject?
+                let status = copyMatching(search as CFDictionary, &references)
+                guard status.isSuccessful else {
+                    return status
+                }
+                for reference in references as? [Data] ?? [] {
+                    let status = perform([kSecValuePersistentRef: reference] as CFDictionary)
+                    // Another process can delete a match in the meantime.
+                    guard status.isSuccessful || status.isNotFound else {
+                        return status
+                    }
+                }
+                return errSecSuccess
+            #else
+                return perform(query)
+            #endif
+        }
+
         private static func adding(_ query: CFDictionary) -> CFDictionary {
             #if os(macOS) && DEBUG
                 redirected(query) { [kSecUseKeychain: $0] }

@@ -110,5 +110,29 @@
                 #expect(record.label == "Other")
             }
         }
+
+        @Test(.requiresKeychain) func `delete and update change every match`() throws {
+            let all: [KeychainCriterion] = [.securityClass(.genericPassword), .service(service)]
+            let other: [KeychainCriterion] = [.securityClass(.genericPassword), .service(service + ".other"), .account("one")]
+            defer { try? other.delete() }
+            for account in ["one", "two", "three"] {
+                try (all + [.account(account)]).create(data: Data("first".utf8))
+            }
+            try other.create(data: Data("other".utf8))
+
+            try all.update(data: Data("second".utf8), label: "Label")
+
+            for account in ["one", "two", "three"] {
+                let record = try #require(try (all + [.account(account)]).retrieve())
+                #expect(record.data == Data("second".utf8))
+                #expect(record.label == "Label")
+            }
+            try all.delete()
+            #expect(try KeychainCriterion.findAll(service: service).isEmpty)
+            #expect(try other.retrieve()?.data == Data("other".utf8))
+
+            #expect(throws: KeychainError.itemNotFound) { try all.delete() }
+            #expect(throws: KeychainError.itemNotFound) { try all.update(data: Data()) }
+        }
     }
 #endif

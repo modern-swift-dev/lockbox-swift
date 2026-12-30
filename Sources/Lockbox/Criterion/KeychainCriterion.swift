@@ -275,7 +275,10 @@
             }
         }
 
-        /// Updates the secret data and optional metadata of matching Keychain items.
+        /// Updates the secret data and optional metadata of every matching Keychain item.
+        ///
+        /// On macOS, the login keychain also holds other apps' items, so use criteria that
+        /// match only your app's.
         ///
         /// - Parameters:
         ///   - data: Replacement bytes stored as `kSecValueData`.
@@ -309,7 +312,7 @@
 
         /// Replaces the given attributes on every item matching these criteria.
         internal func update(attributes: [KeychainCriterion]) throws(KeychainError) {
-            let status = KeychainServices.update(writeCriteria.query, attributes: attributes.query)
+            let status = KeychainServices.updateAll(writeCriteria.query, attributes: attributes.query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }
@@ -317,10 +320,13 @@
 
         /// Deletes every Keychain item matching these criteria.
         ///
+        /// On macOS, the login keychain also holds other apps' items, so name the item's service
+        /// or server: broad criteria can delete passwords your app didn't save.
+        ///
         /// - Throws: ``KeychainError`` if no matching
         ///   item exists or the Security framework cannot delete it.
         func delete() throws(KeychainError) {
-            let status = KeychainServices.delete(writeCriteria.query)
+            let status = KeychainServices.deleteAll(writeCriteria.query)
             if !status.isSuccessful {
                 throw KeychainError(status: status)
             }

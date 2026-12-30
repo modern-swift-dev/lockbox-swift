@@ -124,6 +124,30 @@ import Testing
         }
     }
 
+    @Test func `delete and update change every match`() throws {
+        let all: [KeychainCriterion] = [.securityClass(.genericPassword), .service(service)]
+        let other: [KeychainCriterion] = [.securityClass(.genericPassword), .service(service + ".other"), .account("one")]
+        defer { try? other.delete() }
+        for account in ["one", "two", "three"] {
+            try (all + [.account(account)]).create(data: Data("first".utf8))
+        }
+        try other.create(data: Data("other".utf8))
+
+        try all.update(data: Data("second".utf8), label: "Label")
+
+        for account in ["one", "two", "three"] {
+            let record = try #require(try (all + [.account(account)]).retrieve())
+            #expect(record.data == Data("second".utf8))
+            #expect(record.label == "Label")
+        }
+        try all.delete()
+        #expect(try KeychainCriterion.findAll(service: service).isEmpty)
+        #expect(try other.retrieve()?.data == Data("other".utf8))
+
+        #expect(throws: KeychainError.itemNotFound) { try all.delete() }
+        #expect(throws: KeychainError.itemNotFound) { try all.update(data: Data()) }
+    }
+
     /// The other access group in the example app's entitlements.
     private func sharedAccessGroup() throws -> String {
         let probe = item + [.account("probe")]
@@ -148,13 +172,14 @@ import Testing
     /// Lockbox can't tell keys apart, so it doesn't guess which one to replace.
     @Test func `create or update refuses to choose between keys`() throws {
         let key: [KeychainCriterion] = [.securityClass(.key), .accessible(.whenUnlockedThisDeviceOnly)]
-        let tagged = [
-            kSecClass: kSecClassKey, kSecAttrApplicationTag: Data(service.utf8), kSecValueData: Data("tagged".utf8)
-        ] as [CFString: Any]
-        defer { try? key.delete() }
+        let tagged = [kSecClass: kSecClassKey, kSecAttrApplicationTag: Data(service.utf8)] as [CFString: Any]
+        defer {
+            SecItemDelete(tagged as CFDictionary)
+            try? key.delete()
+        }
         try key.createOrUpdate(data: Data("first".utf8))
         try key.createOrUpdate(data: Data("second".utf8))
-        try #require(SecItemAdd(tagged as CFDictionary, nil) == errSecSuccess)
+        try #require(SecItemAdd(tagged.merging([kSecValueData: Data("tagged".utf8)]) { $1 } as CFDictionary, nil) == errSecSuccess)
 
         #expect(throws: KeychainError.duplicateItem) {
             try key.createOrUpdate(data: Data("third".utf8))
