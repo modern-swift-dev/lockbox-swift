@@ -79,6 +79,11 @@
         /// Matches an access group (`kSecAttrAccessGroup`).
         ///
         /// The app must have the entitlement for the supplied group.
+        ///
+        /// Without this criterion, `create(data:)` and `createOrUpdate(data:)` use the app's
+        /// default group, while `retrieve()`, `exists()`, `update(data:)`, and `delete()` cover
+        /// every group of the app. A ``KeychainPassword`` always keeps to one group. The macOS
+        /// login keychain ignores access groups, so there this criterion doesn't narrow a query.
         case accessGroup(String)
 
         /// Sets the access-control policy for an item (`kSecAttrAccessControl`).
@@ -282,8 +287,9 @@
 
         /// Updates the secret data and optional metadata of every matching Keychain item.
         ///
-        /// On macOS, the login keychain also holds other apps' items, so use criteria that
-        /// match only your app's.
+        /// Without ``KeychainCriterion/accessGroup(_:)``, that includes items in groups your app
+        /// shares with others. On macOS, the login keychain also holds other apps' items, so use
+        /// criteria that match only your app's.
         ///
         /// - Parameters:
         ///   - data: Replacement bytes stored as `kSecValueData`.
@@ -325,8 +331,10 @@
 
         /// Deletes every Keychain item matching these criteria.
         ///
-        /// On macOS, the login keychain also holds other apps' items, so name the item's service
-        /// or server: broad criteria can delete passwords your app didn't save.
+        /// Without ``KeychainCriterion/accessGroup(_:)``, that includes items in groups your app
+        /// shares with others. On macOS, the login keychain also holds other apps' items, so
+        /// name the item's service or server: broad criteria can delete passwords your app
+        /// didn't save.
         ///
         /// - Throws: ``KeychainError`` if no matching
         ///   item exists or the Security framework cannot delete it.
@@ -423,7 +431,8 @@
         ///
         /// The returned record requests both attributes and secret data. An item must match
         /// every criterion, including ones that don't identify it, such as its label. Use
-        /// criteria specific enough to identify the intended item.
+        /// criteria specific enough to identify the intended item: without
+        /// ``KeychainCriterion/accessGroup(_:)``, it can come from any access group of the app.
         ///
         /// - Returns: The matching record, or `nil` when no item matches or the result
         ///   cannot be represented as item attributes.

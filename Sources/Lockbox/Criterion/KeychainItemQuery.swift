@@ -21,12 +21,8 @@
 
         /// - Parameter criteria: The criteria the item is created with.
         init(creating criteria: [KeychainCriterion]) throws(KeychainError) {
-            self.init(identity: criteria.identityCriteria.query as? [CFString: Any] ?? [:], criteria: criteria)
-            if !usesLoginKeychain, query[kSecAttrAccessGroup] == nil {
-                query[kSecAttrAccessGroup] = try DefaultAccessGroup.name(
-                    usesDataProtectionKeychain: query[kSecUseDataProtectionKeychain] as? Bool == true
-                )
-            }
+            let scoped = try criteria.scopedToAccessGroup()
+            self.init(identity: scoped.identityCriteria.query as? [CFString: Any] ?? [:], criteria: scoped)
         }
 
         /// - Parameters:
@@ -53,11 +49,7 @@
                     current
                 }
             }
-            #if os(macOS)
-                usesLoginKeychain = identity[kSecUseDataProtectionKeychain] as? Bool != true
-            #else
-                usesLoginKeychain = false
-            #endif
+            usesLoginKeychain = criteria.usesLoginKeychain
 
             var defaults: [CFString: Any] = [:]
             switch securityClass {
@@ -160,6 +152,41 @@
         }
     }
 
+    extension [KeychainCriterion] {
+        /// Whether these criteria select the macOS login keychain.
+        var usesLoginKeychain: Bool {
+            #if os(macOS)
+                !contains {
+                    if case .useDataProtectionKeychain = $0 {
+                        true
+                    } else {
+                        false
+                    }
+                }
+            #else
+                false
+            #endif
+        }
+
+        /// The criteria limited to the app's default access group, unless they name a group.
+        ///
+        /// Keychain Services searches every group of the app when a query names none, but adds
+        /// items to the default one. The login keychain has no access groups.
+        func scopedToAccessGroup() throws(KeychainError) -> [KeychainCriterion] {
+            let namesAccessGroup = contains {
+                if case .accessGroup = $0 {
+                    true
+                } else {
+                    false
+                }
+            }
+            guard !namesAccessGroup, !usesLoginKeychain else {
+                return self
+            }
+            return try self + [.accessGroup(DefaultAccessGroup.name())]
+        }
+    }
+
     /// The access group Keychain Services adds items to when the query doesn't name one.
     private enum DefaultAccessGroup {
         private static let lock = NSLock()
@@ -169,7 +196,7 @@
         ///
         /// No API reports the group on every platform. It can't change while the app runs, so
         /// this happens once.
-        static func name(usesDataProtectionKeychain: Bool) throws(KeychainError) -> String {
+        static func name() throws(KeychainError) -> String {
             lock.lock()
             defer { lock.unlock() }
             if let cachedName {
@@ -178,7 +205,7 @@
             let probe: [CFString: Any] = [
                 kSecClass: kSecClassGenericPassword,
                 kSecAttrService: "com.lockbox.default-access-group",
-                kSecUseDataProtectionKeychain: usesDataProtectionKeychain
+                kSecUseDataProtectionKeychain: true
             ]
             let creation = probe.merging([
                 kSecAttrAccount: UUID().uuidString,

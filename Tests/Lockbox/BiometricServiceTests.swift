@@ -184,12 +184,14 @@
             @Test func `attribute query cannot request secrets or present authentication`() throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let store = KeychainBiometricCredentialStore(
-                    password: .generic(service: "BiometricServiceTests", account: "credentials"),
-                    service: "BiometricServiceTests",
-                    account: "credentials",
-                    accessGroup: "group.example"
+                    password: .generic(
+                        service: "BiometricServiceTests",
+                        account: "credentials",
+                        accessGroup: "group.example",
+                        useDataProtectionKeychain: true
+                    )
                 )
-                let query = store.attributeQuery
+                let query = try store.attributeQuery()
                 #expect(query[kSecReturnData as String] == nil)
                 #expect(query[kSecReturnAttributes as String] as? Bool == true)
                 #expect(query[kSecAttrAccessGroup as String] as? String == "group.example")
@@ -210,8 +212,8 @@
                 let query = try #require(store.password.criteria.query as? [String: AnyObject])
                 #expect(query[kSecAttrSynchronizable as String] as? Bool == false)
                 #expect(query[kSecAttrAccessGroup as String] as? String == "group.example")
-                #expect(store.attributeQuery[kSecAttrSynchronizable as String] as? Bool == false)
-                #expect(store.attributeQuery[kSecAttrAccessGroup as String] as? String == "group.example")
+                #expect(try store.attributeQuery()[kSecAttrSynchronizable as String] as? Bool == false)
+                #expect(try store.attributeQuery()[kSecAttrAccessGroup as String] as? String == "group.example")
             }
 
             @Test func `credentials use the data protection keychain`() throws {

@@ -65,6 +65,12 @@
         /// For a handle returned by a search, they describe the item as closely as criteria
         /// can, but the handle always targets exactly the listed item. The two differ for
         /// unusual items, such as one whose account isn't text.
+        ///
+        /// A handle targets one item: the one ``set(data:)`` creates. If the criteria leave out
+        /// an identifying attribute, such as the account, that's the item stored without one.
+        /// If they name no access group, it's the item in the app's default access group. The macOS login keychain has no access
+        /// groups, so there the handle targets the item in any case, even one saved by
+        /// another app.
         public let criteria: [KeychainCriterion]
 
         /// Attributes applied when the item is written but never used to find it.
@@ -115,7 +121,7 @@
             self.listedItem = ListedItem(attributes: listedItem)
         }
 
-        /// Deletes the keychain item matching ``criteria``.
+        /// Deletes the keychain item that ``criteria`` identify.
         ///
         /// Removing an item that doesn't exist succeeds, matching ``getData()``, which
         /// returns `nil` in that case.
@@ -124,21 +130,22 @@
         ///   matching item.
         public func remove() throws(KeychainError) {
             do throws(KeychainError) {
-                if let listedItemQuery {
-                    try listedItemQuery.delete()
-                } else {
-                    try criteria.delete()
-                }
+                try itemQuery().delete()
             } catch .itemNotFound {
                 return
             }
         }
 
         func retrieve() throws(KeychainError) -> KeychainRecord? {
+            try itemQuery().retrieve()
+        }
+
+        /// The exact query for the listed item, or for the item a write would create.
+        private func itemQuery() throws(KeychainError) -> KeychainItemQuery {
             if let listedItemQuery {
-                return try listedItemQuery.retrieve()
+                return listedItemQuery
             }
-            return try criteria.retrieve()
+            return try KeychainItemQuery(creating: criteria)
         }
 
         /// The criteria used to create a new item.

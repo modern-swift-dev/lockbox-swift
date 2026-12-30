@@ -45,34 +45,23 @@
     /// authenticating, so a biometric change can be detected before prompting.
     struct KeychainBiometricCredentialStore: BiometricCredentialStore {
         let password: KeychainPassword
-        let service: String
-        let account: String
-        let accessGroup: String?
 
         /// Attribute-only queries use a separate context so cached prompt settings cannot enable UI.
-        var attributeQuery: [String: Any] {
+        func attributeQuery() throws(KeychainError) -> [String: Any] {
             let context = LAContext()
             context.interactionNotAllowed = true
-            var query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-                kSecAttrSynchronizable as String: false,
-                kSecReturnAttributes as String: true,
-                kSecMatchLimit as String: kSecMatchLimitOne,
-                kSecUseAuthenticationContext as String: context,
-                kSecUseDataProtectionKeychain as String: true
-            ]
-            if let accessGroup {
-                query[kSecAttrAccessGroup as String] = accessGroup
-            }
-            return query
+            let criteria = try password.criteria.scopedToAccessGroup()
+            return (criteria + [.limitOne, .returnAttributes(true), .localAuthenticationContext(context)]).query as? [String: Any] ?? [:]
         }
 
         func storedItem() -> StoredBiometricItem {
-            var result: AnyObject?
-            let status = KeychainServices.copyMatching(attributeQuery as CFDictionary, &result)
-            return Self.storedItem(status: status, attributes: result as? [String: Any])
+            do throws(KeychainError) {
+                var result: AnyObject?
+                let status = try KeychainServices.copyMatching(attributeQuery() as CFDictionary, &result)
+                return Self.storedItem(status: status, attributes: result as? [String: Any])
+            } catch {
+                return Self.storedItem(status: error.status, attributes: nil)
+            }
         }
 
         /// Interprets an attribute query's result.
@@ -90,7 +79,7 @@
         }
 
         func getData(using context: LAContext) throws -> Data? {
-            try (password.criteria + [.localAuthenticationContext(context)]).retrieve()?.data
+            try (password.criteria.scopedToAccessGroup() + [.localAuthenticationContext(context)]).retrieve()?.data
         }
 
         func add(data: Data, biometricState: Data, using context: LAContext) throws {

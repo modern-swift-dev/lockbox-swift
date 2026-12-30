@@ -26,8 +26,9 @@
             ///     authentication realm (`kSecAttrSecurityDomain`). It's part of the item's identity:
             ///     `nil` identifies the item stored without a security domain.
             ///   - account: The account identifier, such as a user name or email address.
-            ///   - accessGroup: An optional shared keychain access group. The calling app must
-            ///     have the corresponding entitlement.
+            ///   - accessGroup: A shared keychain access group. The calling app must have the
+            ///     corresponding entitlement. Pass `nil` for the item in the app's default access
+            ///     group. The macOS login keychain ignores access groups.
             ///   - synchronizable: Whether the item participates in iCloud Keychain syncing.
             ///     Pass `nil` to omit this attribute from the query.
             ///   - useDataProtectionKeychain: Whether macOS stores the item in the data protection
@@ -97,8 +98,9 @@
             ///     authentication realm (`kSecAttrSecurityDomain`). It's part of the item's identity:
             ///     `nil` identifies the item stored without a security domain.
             ///   - account: The account identifier, such as a user name or email address.
-            ///   - accessGroup: An optional shared keychain access group. The calling app must
-            ///     have the corresponding entitlement.
+            ///   - accessGroup: A shared keychain access group. The calling app must have the
+            ///     corresponding entitlement. Pass `nil` for the item in the app's default access
+            ///     group. The macOS login keychain ignores access groups.
             ///   - synchronizable: Whether the item participates in iCloud Keychain syncing.
             ///     Pass `nil` to omit this attribute from the query.
             ///   - useDataProtectionKeychain: Whether macOS stores the item in the data protection
@@ -159,7 +161,8 @@
         ///     host has another form, such as one with uppercase letters saved by Lockbox 2, omit
         ///     `server` and filter the handles, or search with ``KeychainCriterion/urlHost(_:)``.
         ///   - securityDomain: An optional security domain to match.
-        ///   - accessGroup: An optional shared keychain access group used to limit the search.
+        ///   - accessGroup: An access group used to limit the search. Pass `nil` to search
+        ///     every group of the app. The macOS login keychain ignores access groups.
         ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain.
         ///     The returned handles use the same keychain.
         /// - Returns: Handles for the matching internet-password items.

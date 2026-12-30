@@ -58,8 +58,8 @@
             /// - Parameters:
             ///   - service: An application-defined service namespace.
             ///   - account: The account identifier within the service.
-            ///   - accessGroup: An optional shared keychain access group. The calling app must
-            ///     have the corresponding entitlement.
+            ///   - accessGroup: A shared keychain access group. The calling app must have the
+            ///     corresponding entitlement. Pass `nil` to use the app's default access group.
             public init(service: String, account: String, accessGroup: String? = nil) {
                 self.init(
                     item: .generic(
@@ -82,7 +82,7 @@
             /// Whether a secret is saved. Reading this needs no PIN.
             public var isSaved: Bool {
                 get throws(PINProtectedSecretError) {
-                    try keychain { () throws(KeychainError) in try item.criteria.exists() }
+                    try keychain { () throws(KeychainError) in try item.getData() } != nil
                 }
             }
 

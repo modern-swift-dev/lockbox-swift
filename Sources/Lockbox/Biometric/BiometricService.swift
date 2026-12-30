@@ -141,7 +141,7 @@
             /// - Parameters:
             ///   - service: The keychain service name, such as the app's bundle identifier.
             ///   - account: The account name used to identify the keychain item.
-            ///   - accessGroup: The keychain access group, or `nil` to use the app's default access.
+            ///   - accessGroup: The keychain access group, or `nil` to use the app's default access group.
             ///   - localAuthenticationService: The local-authentication service used for prompts
             ///     and as the keychain authentication context. The service invalidates its
             ///     context before and after each ``save(username:password:)`` and
@@ -185,10 +185,7 @@
                         // Access-controlled items require the data protection keychain on macOS.
                         useDataProtectionKeychain: true,
                         protection: .accessControl(Self.makeAccessControl())
-                    ),
-                    service: service,
-                    account: account,
-                    accessGroup: accessGroup
+                    )
                 )
             }
 

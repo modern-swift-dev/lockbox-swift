@@ -17,8 +17,9 @@
             ///   - service: The namespace that identifies the password, typically a reverse-DNS
             ///     identifier owned by the app or service.
             ///   - account: The account identifier within `service`, such as a user name or email address.
-            ///   - accessGroup: An optional shared keychain access group. The calling app must
-            ///     have the corresponding entitlement.
+            ///   - accessGroup: A shared keychain access group. The calling app must have the
+            ///     corresponding entitlement. Pass `nil` for the item in the app's default access
+            ///     group. The macOS login keychain ignores access groups.
             ///   - synchronizable: Whether the item participates in iCloud Keychain syncing.
             ///     Pass `nil` to omit this attribute from the query.
             ///   - useDataProtectionKeychain: Whether macOS stores the item in the data protection
@@ -75,8 +76,9 @@
             ///   - service: The namespace that identifies the password, typically a reverse-DNS
             ///     identifier owned by the app or service.
             ///   - account: The account identifier within `service`, such as a user name or email address.
-            ///   - accessGroup: An optional shared keychain access group. The calling app must
-            ///     have the corresponding entitlement.
+            ///   - accessGroup: A shared keychain access group. The calling app must have the
+            ///     corresponding entitlement. Pass `nil` for the item in the app's default access
+            ///     group. The macOS login keychain ignores access groups.
             ///   - synchronizable: Whether the item participates in iCloud Keychain syncing.
             ///     Pass `nil` to omit this attribute from the query.
             ///   - useDataProtectionKeychain: Whether macOS stores the item in the data protection
@@ -128,7 +130,8 @@
         ///
         /// - Parameters:
         ///   - service: The service namespace whose generic-password items to find.
-        ///   - accessGroup: An optional shared keychain access group used to limit the search.
+        ///   - accessGroup: An access group used to limit the search. Pass `nil` to search
+        ///     every group of the app. The macOS login keychain ignores access groups.
         ///   - useDataProtectionKeychain: Whether macOS searches the data protection keychain.
         ///     The returned handles use the same keychain.
         /// - Returns: Handles for every matching generic-password item. Returns an empty
