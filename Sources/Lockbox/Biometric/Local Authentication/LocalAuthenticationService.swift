@@ -140,7 +140,8 @@
             ///
             /// - Parameters:
             ///   - access: The access-control object protecting the item.
-            ///   - operation: The keychain operation to authorize.
+            ///   - operation: The keychain operation to authorize. The system approves
+            ///     `.createItem` without asking the user.
             ///   - reason: The localized explanation shown to the user, or `nil` to use ``reason``.
             /// - Returns: The outcome of the authentication evaluation. Cancelling the task dismisses
             ///   the prompt and returns `LAError.appCancel`.

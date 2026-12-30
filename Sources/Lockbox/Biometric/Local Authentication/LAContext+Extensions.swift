@@ -36,7 +36,8 @@
             ///
             /// - Parameters:
             ///   - accessControl: The access-control object protecting the keychain item.
-            ///   - operation: The keychain operation to authorize, such as `.useItem` or `.createItem`.
+            ///   - operation: The keychain operation to authorize, such as `.useItem`. The system
+            ///     approves `.createItem` without asking the user.
             ///   - localizedReason: The localized explanation shown to the user.
             /// - Returns: The outcome of the authentication evaluation.
             func evaluate(

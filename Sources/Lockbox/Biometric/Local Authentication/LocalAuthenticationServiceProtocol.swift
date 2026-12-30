@@ -32,7 +32,8 @@
             ///
             /// - Parameters:
             ///   - access: The access-control object protecting the keychain item.
-            ///   - operation: The keychain operation to authorize.
+            ///   - operation: The keychain operation to authorize. The system approves
+            ///     `.createItem` without asking the user.
             ///   - reason: The localized explanation shown to the user, or `nil` to use
             ///     the service's default reason.
             /// - Returns: The outcome of the authentication evaluation.

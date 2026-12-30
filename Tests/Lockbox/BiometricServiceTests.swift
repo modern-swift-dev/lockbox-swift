@@ -19,6 +19,14 @@
                 )
             }
 
+            /// Waits for `condition`. A test's time limit cancels the wait, so it fails instead of hanging.
+            private func waitUntil(_ condition: () -> Bool) async throws {
+                while !condition() {
+                    try Task.checkCancellation()
+                    await Task.yield()
+                }
+            }
+
             private func encoded(username: String, password: String) throws -> Data {
                 try JSONEncoder().encode(BiometricService.Credentials(username: username, password: password))
             }
@@ -333,6 +341,30 @@
                 #expect(keychain.operations.isEmpty)
             }
 
+            @Test(arguments: [
+                LAContext.PolicyEvaluationResult.failed,
+                .underlying(LAError(.userCancel)),
+                .underlying(LAError(.authenticationFailed))
+            ])
+            func `save keeps the stored credentials unless the user authenticates`(
+                result: LAContext.PolicyEvaluationResult
+            ) async throws {
+                let authentication = MockLocalAuthenticationService(result: result)
+                let stored = try encoded(username: "user", password: "secret")
+                let keychain = MockBiometricCredentialStore(
+                    authentication: authentication,
+                    item: .init(data: stored, biometricState: Data([1]))
+                )
+                let service = makeService(authentication: authentication, keychain: keychain)
+
+                await #expect(throws: BiometricServiceError.self) {
+                    try await service.save(username: "user", password: "new")
+                }
+
+                #expect(authentication.evaluationCount == 1)
+                #expect(try keychain.getData() == stored)
+            }
+
             @Test func `stored item reads the recorded biometric state`() {
                 let state = [kSecAttrGeneric as String: Data([1])]
                 #expect(KeychainBiometricCredentialStore.storedItem(status: errSecSuccess, attributes: state)
@@ -510,9 +542,7 @@
                 let service = makeService(authentication: authentication, keychain: keychain)
 
                 let first = Task { try await service.save(username: "user", password: "first") }
-                while !authentication.isPrompting {
-                    await Task.yield()
-                }
+                try await waitUntil { authentication.isPrompting }
                 let second = Task { try await service.save(username: "user", password: "second") }
                 let third = Task { try await service.retrieve() }
                 // Give the later calls a chance to interfere with the first prompt.
@@ -523,9 +553,7 @@
                 #expect(authentication.isPrompting)
 
                 for prompt in 1 ... 3 {
-                    while authentication.evaluationCount < prompt || !authentication.isPrompting {
-                        await Task.yield()
-                    }
+                    try await waitUntil { authentication.evaluationCount >= prompt && authentication.isPrompting }
                     authentication.answerPrompt()
                 }
 
@@ -691,7 +719,7 @@
                 lock.withLock { currentContext }
             }
 
-            /// The context each evaluation authenticated, in order.
+            /// The context each prompt authenticated, in order.
             var evaluatedContexts: [LAContext] {
                 lock.withLock { contextsEvaluated }
             }
@@ -731,9 +759,13 @@
 
             func evaluate(
                 access _: SecAccessControl,
-                operation _: LAAccessControlOperation,
+                operation: LAAccessControlOperation,
                 reason _: String?
             ) async -> LAContext.PolicyEvaluationResult {
+                // The system approves creating an item without asking the user, so it isn't a prompt.
+                guard operation != .createItem else {
+                    return .success
+                }
                 lock.withLock { contextsEvaluated.append(currentContext) }
                 guard holdsEvaluations else {
                     return result

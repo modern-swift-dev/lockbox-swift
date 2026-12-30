@@ -205,7 +205,8 @@
                 defer { authentication.invalidate() }
                 let result = await authentication.evaluate(
                     access: Self.makeAccessControl(),
-                    operation: .createItem,
+                    // `.createItem` is approved without asking the user.
+                    operation: .useItem,
                     reason: nil
                 )
                 do {
