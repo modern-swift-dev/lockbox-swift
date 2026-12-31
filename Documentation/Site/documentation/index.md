@@ -51,8 +51,6 @@ Evaluate a policy and protect iOS and macOS credentials with biometrics.
 
 Unlock a secret on iOS and macOS with a PIN your app asks for and a key in the Secure Enclave.
 
-<a id="platform-limits"></a>
-
 ## Platform limits
 
 Generic passwords, internet passwords, and keychain criteria work on macOS 15+, iOS 18+, tvOS 18+, watchOS 10+, and visionOS 1+. Some APIs have narrower availability:
