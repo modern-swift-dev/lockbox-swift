@@ -21,7 +21,7 @@ For a package manifest, add the dependency and product:
 dependencies: [
     .package(
         url: "https://github.com/modern-swift-dev/lockbox-swift.git",
-        from: "3.0.0"
+        from: "4.0.0"
     )
 ],
 targets: [
