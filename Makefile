@@ -11,7 +11,7 @@ VISIONOS_DESTINATION ?= platform=visionOS Simulator,name=Apple Vision Pro,OS=27.
 EXAMPLE_DESTINATION ?= $(IOS_DESTINATION)
 
 
-.PHONY: setup lint format documentation \
+.PHONY: setup lint format documentation check-documentation \
 	test test-examples test-macos \
 	test-ios test-tvos test-watchos test-visionos
 
@@ -34,6 +34,11 @@ format:
 documentation:
 
 	bash Scripts/build-documentation.sh
+
+# Compiles the Swift samples of the README and the guides. It doesn't run them.
+check-documentation:
+
+	bash Scripts/check-documentation-examples.sh
 
 test-macos:
 	set -o pipefail && \

@@ -1,33 +1,24 @@
 ---
-title: "Getting started | Lockbox"
-description: "Install Lockbox and perform a complete generic-password workflow."
+title: "Getting started"
+description: "Add Lockbox to your app, then save, read, update, and remove one secret."
+group: Start
+order: 1
 ---
 
 <a id="content"></a>
+<a id="store-one-secret-end-to-end"></a>
 
-Getting started
+# Getting started
 
-# Store one secret end to end.
+<a id="requirements"></a>
 
-This guide uses a generic password. It is the smallest useful Lockbox workflow, and it shows how repeated saves update the same keychain item.
-
-## Requirements
-
-- Swift 6.4
-
-- macOS 15+, iOS 18+, tvOS 18+, watchOS 10+, or visionOS 1+
-
-- tvOS has no Local Authentication, so its password factories have no `contextProvider` parameter
-
-- An app target with the platform capabilities it needs
+Add the package and store one password. You need an app target, or a command-line tool on macOS. A package test bundle without a host app can lack the keychain entitlement, and then calls [fail](/docs/lockbox-swift/documentation/platform-limits/#simulator-and-tests).
 
 ## Install
 
-Add the package in Xcode, then add its `Lockbox` product to your target. Swift Package Manager users can pin a release in their manifest.
+In Xcode, add the package and its `Lockbox` product to your target. In a package manifest, add:
 
-Package.swift
-
-```swift
+```swift title="Package.swift"
 dependencies: [
     .package(
         url: "https://github.com/modern-swift-dev/lockbox-swift.git",
@@ -41,12 +32,9 @@ targets: [
 
 ## Save, read, update, and remove
 
-The service and account form the identity of a generic password. A second `set` updates that matching item. Use `remove` when the secret should no longer remain in the keychain.
-
-Complete keychain workflow
+A generic password has a service and an account. Together they say which item you mean. Creating the value does not touch the keychain.
 
 ```swift
-import Foundation
 import Lockbox
 
 let password = KeychainPassword.generic(
@@ -56,27 +44,53 @@ let password = KeychainPassword.generic(
 
 try password.set(string: "first-secret")
 let firstValue = try password.getString()
-
-try password.set(string: "replacement-secret")
-let updatedValue = try password.getString()
-
-try password.remove()
 ```
 
-### macOS keychains
+<a id="save-and-update-one-keychain-record"></a>
 
-On macOS, every handle uses exactly one keychain: the file-based login keychain or, if you pass `useDataProtectionKeychain: true`, the data protection keychain. The data protection keychain behaves like the iOS keychain, but it requires a signed app with a keychain access group.
+A second `set` replaces the secret of the same item. It does not create another one.
 
-The login keychain ignores accessibility policies and access groups. It can't protect an item with an access-control policy or synchronize it, so Lockbox throws `KeychainError.dataProtectionKeychainRequired` if you ask for that.
+```swift
+try password.set(string: "replacement-secret")
+let updatedValue = try password.getString()
+```
 
-Moving an existing app to the data protection keychain doesn't migrate items already stored in the login keychain. [Migrating to Lockbox 4](/docs/lockbox-swift/documentation/migrating-to-4/#move-from-the-login-keychain-to-the-data-protection-keychain) shows how to move them.
+Remove the item when the app must no longer keep the secret. Removing an item that does not exist succeeds.
 
-### Save and update one keychain record
+```swift
+try password.remove()
+let removedValue = try password.getString() // nil
+```
 
-The service and account identify the record. A later save replaces its secret.
+## Handle errors
 
-| Field | STORED RECORD | UPDATED RECORD |
-| --- | --- | --- |
-| service | com.example.app | com.example.app |
-| account | ada@example.com | ada@example.com |
-| secret | first-secret | replacement-secret |
+Operations throw `KeychainError`. A missing item is not an error for a password handle: reads return `nil`.
+
+```swift
+do {
+    try password.set(string: "a-secret")
+} catch .interactionNotAllowed {
+    // The keychain can't be used now, for example because the device is locked. Try again later.
+} catch {
+    // `error` is a `KeychainError`, and `error.status` is the status of the Security framework.
+    print(error.status)
+}
+```
+
+Do not delete a saved secret because a read failed. An error does not mean that the item is gone.
+
+## Keep the main thread free
+
+The methods of `KeychainPassword` and `KeychainCriterion` are synchronous. They block the calling thread until Keychain Services answers, and longer when the system asks the user to authenticate. Call them away from the main thread.
+
+<a id="macos-keychains"></a>
+
+## On macOS
+
+A handle uses the login keychain unless you ask for the data protection keychain. The two differ in what they can protect. Read [keychains on macOS](/docs/lockbox-swift/documentation/macos-keychains/) before you ship a Mac app.
+
+## See also
+
+- [Store generic passwords](/docs/lockbox-swift/documentation/generic-passwords/): data, labels, and lists of items.
+- [Control when an item can be read](/docs/lockbox-swift/documentation/protecting-items/): the default policy may not be the one you want.
+- [The example app](https://github.com/modern-swift-dev/lockbox-swift/tree/main/Examples/LockboxExample): an iOS app that saves, reads, and deletes each kind of password.

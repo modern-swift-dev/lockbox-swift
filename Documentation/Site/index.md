@@ -1,33 +1,18 @@
 ---
-title: "Lockbox | Typed Swift keychain access"
-description: "A small, type-safe Swift wrapper around Apple Keychain Services and Local Authentication."
+title: "Lockbox"
+description: "Store passwords and other secrets in the Apple keychain with typed Swift values, and protect them with biometrics or a PIN."
 ---
 
 <a id="content"></a>
+<a id="put-keychain-calls-behind-swift-types"></a>
+<a id="latest-release"></a>
 
-Swift keychain access
+Keychain Services is a C API. Each call takes a dictionary of untyped keys and returns a status code. To save a secret, you add an item, then update it if it already exists. A query that leaves out an attribute usually matches any value of it, so a small mistake can read, overwrite, or delete another item.
 
-# Put keychain calls behind Swift types.
+Lockbox puts these calls behind Swift types. A `KeychainPassword` value stands for exactly one item. Two more types protect a secret with the enrolled biometrics, or with a PIN and the Secure Enclave.
 
-Lockbox stores generic and internet passwords, builds typed keychain queries, and helps iOS apps protect credentials with the enrolled biometric set.
-
-[Get started](/docs/lockbox-swift/documentation/getting-started/) [Browse examples](/docs/lockbox-swift/examples/)
-
-## Latest release
-
-{{version}}
-
-Published {{releaseDate}}. Install version `{{version}}`.
-
-[Read release notes]({{releaseURL}})
-
-One familiar workflow
-
-## Save, read, update, then remove.
-
-A `KeychainPassword` value identifies an item. `set` creates it or updates the existing match. Reads return `nil` when there is no item.
-
-A generic password
+<a id="save-read-update-then-remove"></a>
+<a id="save-and-update-one-keychain-record"></a>
 
 ```swift
 import Lockbox
@@ -42,56 +27,45 @@ let savedPassword = try password.getString()
 try password.remove()
 ```
 
-### Save and update one keychain record
+`set` creates the item, or updates it when it exists. `getString` returns `nil` when there is no item.
 
-The service and account identify the record. A later save replaces its secret.
+<a id="built-for-current-apple-platforms"></a>
 
-| Field | STORED RECORD | UPDATED RECORD |
+## When not to use it
+
+- **Your code runs on Linux or another system without Apple's Security framework.** Lockbox needs that framework.
+- **You work with keys, certificates, or identities as objects.** Lockbox reads attributes and data. It does not return `SecKey`, `SecCertificate`, or `SecIdentity` values.
+- **You need a query option that Lockbox has no case for**, such as a persistent reference.
+- **You need biometrics or a PIN on tvOS, watchOS, or visionOS.** See [platform limits](/docs/lockbox-swift/documentation/platform-limits/).
+- **The value is not secret.** Use `UserDefaults` or a file.
+
+<a id="the-parts-of-keychain-services-that-apps-use-every-day"></a>
+<a id="generic-passwords"></a>
+<a id="internet-passwords"></a>
+<a id="typed-queries"></a>
+<a id="biometrics"></a>
+
+## Compared with Keychain Services
+
+| | Keychain Services | Lockbox |
 | --- | --- | --- |
-| service | com.example.app | com.example.app |
-| account | ada@example.com | ada@example.com |
-| secret | first-secret | replacement-secret |
+| A query | A `CFDictionary` with `kSec…` keys | Typed values and enum cases |
+| Save or replace a secret | `SecItemAdd`, then `SecItemUpdate` after `errSecDuplicateItem` | `set(data:)` or `set(string:)` |
+| An attribute that you leave out | Matches any value, but skips synchronized items | A password handle matches only the item stored without it |
+| No access group | Searches, updates, and deletes cover every group of the app | A password handle uses only the app's default group |
+| No macOS keychain named | Adds to the login keychain, but searches, updates, and deletes in both | Every call uses exactly one keychain |
+| Errors | An `OSStatus` number | `KeychainError`, with typed `throws` |
+| Biometric sign-in | You write the access control, the prompt, and the check for changed enrollment | `BiometricService` |
+| A secret behind your app's PIN | You write it with a Secure Enclave key | `PINProtectedSecret` |
 
-What is included
+The searches and bulk changes of [`KeychainCriterion`](/docs/lockbox-swift/documentation/keychain-criteria/) follow Keychain Services: they match any value of an attribute that you leave out, except that they skip synchronized items.
 
-## The parts of Keychain Services that apps use every day.
+Lockbox calls Keychain Services for every item. The system still enforces the protection, and its limits still apply.
 
-### [Generic passwords](/docs/lockbox-swift/documentation/getting-started/)
+<a id="read-the-source-before-you-store-a-secret"></a>
 
-Store strings or data using a service and account.
+## Next steps
 
-### [Internet passwords](/docs/lockbox-swift/examples/)
-
-Associate a credential with a URL and its authentication type.
-
-### [Typed queries](/docs/lockbox-swift/documentation/)
-
-Build create, update, find, and delete operations from enum values.
-
-### [Biometrics](/docs/lockbox-swift/examples/)
-
-Save iOS and macOS credentials protected by the current biometric enrollment.
-
-Platform support
-
-## Built for current Apple platforms.
-
-- **iOS 18+**
-Passwords, typed queries, Local Authentication, and biometrics
-
-- **macOS 15+**
-Passwords, typed queries, Local Authentication, and biometrics
-
-- **visionOS 1+**
-Passwords and typed queries
-
-- **tvOS 18+ and watchOS 10+**
-Passwords and typed queries
-
-Open source
-
-## Read the source before you store a secret.
-
-Lockbox is an MIT-licensed Swift package maintained by modern-swift-dev. Its source, tests, and example app live in the repository.
-
-[View on GitHub](https://github.com/modern-swift-dev/lockbox-swift)
+- [Get started](/docs/lockbox-swift/documentation/getting-started/): add the package and store a first secret.
+- [How an item is identified](/docs/lockbox-swift/documentation/how-items-are-identified/): which item a handle reads and writes.
+- [Protect credentials with biometrics](/docs/lockbox-swift/documentation/biometrics/) or [protect a secret with a PIN](/docs/lockbox-swift/documentation/pin-protected-secrets/).

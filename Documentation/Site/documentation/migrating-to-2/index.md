@@ -1,13 +1,15 @@
 ---
-title: "Migrating to Lockbox 2 | Lockbox"
+title: "Migrating from 1.x to 2"
 description: "Update code and stored items from Lockbox 1.x to 2.0."
+group: Guides
+order: 22
 ---
 
 <a id="content"></a>
 
-Migrating to Lockbox 2
+<a id="update-a-lockbox-1x-app"></a>
 
-# Update a Lockbox 1.x app.
+# Migrating from 1.x to 2
 
 Lockbox 2 fixes keychain and biometric behavior that 1.x got wrong. Most changes are caught by the compiler. A few change runtime behavior or which stored items a handle finds.
 
@@ -49,6 +51,9 @@ On macOS, Lockbox 2 builds a different query for some URLs, so a handle may no l
 Move each affected item to its new identity once. Rebuild the exact identity 1.x stored instead of searching by server and account, which would also select the person's other logins on that server:
 
 ```swift
+import Foundation
+import Lockbox
+
 /// Moves an item saved by Lockbox 1.x to its new identity.
 func move(_ old: KeychainPassword, to new: KeychainPassword) throws {
     guard try new.getData() == nil, let secret = try old.getData() else { return }

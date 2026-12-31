@@ -2,9 +2,15 @@
 
 ## Website releases
 
-Guides and examples live in [Documentation/Site](Documentation/Site). The [central documentation repository](https://github.com/modern-swift-dev/docs) owns the shared Astro theme, builds the guides and DocC API reference, and publishes them daily. For local builds and previews, follow the [docs README](https://github.com/modern-swift-dev/docs/blob/main/README.md).
+Guides and examples live in [Documentation/Site](Documentation/Site). The [central documentation repository](https://github.com/modern-swift-dev/docs) owns the shared Astro theme, builds the guides and DocC API reference, and publishes them. For local builds and previews, and for how guides are organized, follow the [docs README](https://github.com/modern-swift-dev/docs/blob/main/README.md).
 
-Keep Markdown guides, example source, and Swift documentation comments in this module. Publish a GitHub release to update the version and release information on the next daily build. Commit documentation sources only.
+Keep Markdown guides, example source, and Swift documentation comments in this module. The site describes the latest GitHub release: a change here appears after the next release, when the docs repository is published. Commit documentation sources only.
+
+## Documentation samples
+
+`make check-documentation` (`Scripts/check-documentation-examples.sh`) compiles every Swift sample of `README.md` and `Documentation/Site` against the current source, on macOS. Lockbox has no CI, so run it yourself after you change a sample or a public API. It never runs a sample, because running them would change your keychain.
+
+The samples of a page form one program. A line with `<!-- separate example -->` above a sample starts a new one, and `<!-- not compiled: <reason> -->` skips a sample. Samples titled `Package.swift` are skipped too.
 
 ## DocC plugin dependency
 

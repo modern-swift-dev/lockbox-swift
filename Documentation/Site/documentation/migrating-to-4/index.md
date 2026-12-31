@@ -1,13 +1,15 @@
 ---
-title: "Migrating to Lockbox 4 | Lockbox"
+title: "Migrating from 3.x to 4"
 description: "Update code and stored items from Lockbox 3.x to 4.0."
+group: Guides
+order: 20
 ---
 
 <a id="content"></a>
 
-Migrating to Lockbox 4
+<a id="update-a-lockbox-3x-app"></a>
 
-# Update a Lockbox 3.x app.
+# Migrating from 3.x to 4
 
 In Lockbox 4, a handle refers to exactly one item. Lockbox 3 handles could also read, overwrite, or remove an item with the same service and account in another access group or, on macOS, in the other keychain. Most code compiles without changes, but a handle may no longer find an item that Lockbox 3 found elsewhere.
 
@@ -35,6 +37,8 @@ An app and its extension usually have different default groups. An extension tha
 To reach an item in a shared group, name the group, including your team's prefix:
 
 ```swift
+import Lockbox
+
 let shared = KeychainPassword.generic(
     service: "com.example.account",
     account: "person@example.com",
@@ -53,7 +57,10 @@ for record in try KeychainCriterion.findAll(service: "com.example.account") {
 
 If your app relied on `remove()` to clear an account from every group, for example at sign-out, remove the account's item from each one. This also removes it for the other apps in those groups:
 
+<!-- separate example -->
 ```swift
+import Lockbox
+
 let account = "person@example.com"
 for record in try KeychainCriterion.findAll(service: "com.example.account") where record.account == account {
     try KeychainPassword.generic(
@@ -85,7 +92,10 @@ The login keychain can't protect an item with an access-control policy or synchr
 
 Items saved this way aren't lost. They're in the data protection keychain, so select it to find them again:
 
+<!-- separate example -->
 ```swift
+import Lockbox
+
 let token = KeychainPassword.generic(
     service: "com.example.session",
     account: "current",
@@ -100,7 +110,10 @@ The same goes for any other item that you saved with `useDataProtectionKeychain:
 
 Move each item once. The old item is removed only after the new one holds the same secret, so an error in between loses nothing:
 
+<!-- separate example -->
 ```swift
+import Lockbox
+
 let old = KeychainPassword.generic(
     service: "com.example.account",
     account: "person@example.com"

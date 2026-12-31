@@ -1,17 +1,17 @@
 ---
-title: "Migrating to Lockbox 3 | Lockbox"
+title: "Migrating from 2.x to 3"
 description: "Update code and stored items from Lockbox 2.x to 3.0."
+group: Guides
+order: 21
 ---
 
 <a id="content"></a>
 
-Migrating to Lockbox 3
+<a id="update-a-lockbox-2x-app"></a>
 
-# Update a Lockbox 2.x app.
+# Migrating from 2.x to 3
 
-Lockbox 3 makes biometric credentials prompt on every use, makes them survive a change to the enrolled biometrics, and fixes several API and keychain-identity problems found in review. Most changes are caught by the compiler. A few change runtime behavior or which stored items a handle finds.
-
-Lockbox 3 requires Swift 6.4.
+Lockbox 3 makes biometric credentials prompt on every use, detects a change to the enrolled biometrics before it prompts, and fixes several API and keychain-identity problems found in review. Most changes are caught by the compiler. A few change runtime behavior or which stored items a handle finds.
 
 ## Source changes
 
@@ -35,16 +35,30 @@ If you wrote your own `BiometricServiceProtocol` conformance, such as a test dou
 
 Handle a biometric change with `catch` instead of a result case:
 
+Lockbox 2:
+
+<!-- not compiled: it uses the Lockbox 2 API, which no longer exists -->
 ```swift
-// Lockbox 2
 switch try await credentials.retrieve() {
 case let .success(username, password):
     signIn(username, password)
 case let .biometricChanged(username, password):
     confirmIdentity(username, password)
 }
+```
 
-// Lockbox 3
+Lockbox 3:
+
+```swift
+import Lockbox
+
+func signIn(_ username: String, _ password: String) {}
+
+let credentials = BiometricService(
+    service: "com.example.credentials",
+    localAuthenticationService: LocalAuthenticationService(reason: "Sign in")
+)
+
 do {
     let saved = try await credentials.retrieve()
     signIn(saved.username, saved.password)
@@ -74,6 +88,8 @@ Lockbox 3 records the biometric state on the keychain item itself. Credentials s
 Lockbox 2 kept the biometric state in files in Application Support, which Lockbox 3 no longer reads. Remove them once:
 
 ```swift
+import Foundation
+
 let baselines = URL.applicationSupportDirectory
     .appending(path: "Lockbox/Biometrics", directoryHint: .isDirectory)
 try? FileManager.default.removeItem(at: baselines)
@@ -89,7 +105,11 @@ Lockbox 3 maps some URLs to a different keychain identity, so a handle may no lo
 
 Move each affected item to its new identity once:
 
+<!-- separate example -->
 ```swift
+import Foundation
+import Lockbox
+
 /// Moves an item saved by Lockbox 2 to its Lockbox 3 identity.
 func move(_ old: KeychainPassword, to new: KeychainPassword) throws {
     guard try new.getData() == nil, let secret = try old.getData() else { return }
