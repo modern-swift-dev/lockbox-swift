@@ -12,7 +12,7 @@ Add the package in Xcode, or in your package manifest:
 dependencies: [
     .package(
         url: "https://github.com/modern-swift-dev/lockbox-swift.git",
-        from: "4.0.0"
+        from: "4.0.1"
     )
 ],
 targets: [
