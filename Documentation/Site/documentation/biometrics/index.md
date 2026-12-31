@@ -134,7 +134,7 @@ Services can share a `LocalAuthenticationService`. With your own `LocalAuthentic
 - The device passcode can't read them.
 - They never synchronize and do not move to another device.
 - If the user removes the passcode, the system deletes them.
-- Keep the default `mode` of `LocalAuthenticationService`. With `mode: .normal`, the prompt also accepts the passcode or a paired Apple Watch, and it is not tied to the item.
+- Keep the default `mode` of `LocalAuthenticationService`. With `mode: .normal`, the prompt still asks for biometrics only, but it is not tied to the item.
 - In the simulator, the default mode is `.normal`, and the service reports Face ID. Test the protection on a device.
 - Lockbox does not protect the password after `retrieve` returns it.
 

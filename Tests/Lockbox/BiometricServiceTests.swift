@@ -516,6 +516,24 @@
                 #expect(promptCount() == 0)
             }
 
+            @Test(.timeLimit(.minutes(1))) func `normal mode asks for biometrics only`() async throws {
+                let contexts = Mutex<[FaceIDContext]>([])
+                let authentication = LocalAuthenticationService(reason: "Test", mode: .normal, createContext: {
+                    let context = FaceIDContext()
+                    contexts.withLock { $0.append(context) }
+                    return context
+                })
+                let store = MockBiometricCredentialStore(authentication: MockLocalAuthenticationService())
+                let service = BiometricService(service: "Normal", localAuthenticationService: authentication, keychainOverride: store)
+
+                let saving = Task { try await service.save(username: "user", password: "secret") }
+                try await waitUntil { contexts.withLock { $0.contains { $0.isPrompting } } }
+
+                #expect(contexts.withLock { $0.flatMap(\.evaluatedPolicies) } == [.deviceOwnerAuthenticationWithBiometrics])
+                await service.forget()
+                _ = await saving.result
+            }
+
             @Test func `save succeeds when another service saves the same item`() async throws {
                 let authentication = MockLocalAuthenticationService(result: .success)
                 let keychain = MockBiometricCredentialStore(authentication: authentication, competingAdds: 2)
@@ -913,9 +931,14 @@
         private final class FaceIDContext: LAContext, @unchecked Sendable {
             private let lock = NSLock()
             private var reply: ((Bool, any Error?) -> Void)?
+            private var policies: [LAPolicy] = []
 
             var isPrompting: Bool {
                 lock.withLock { reply != nil }
+            }
+
+            var evaluatedPolicies: [LAPolicy] {
+                lock.withLock { policies }
             }
 
             override var biometryType: LABiometryType {
@@ -926,8 +949,11 @@
                 true
             }
 
-            override func evaluatePolicy(_: LAPolicy, localizedReason _: String, reply: @escaping (Bool, any Error?) -> Void) {
-                lock.withLock { self.reply = reply }
+            override func evaluatePolicy(_ policy: LAPolicy, localizedReason _: String, reply: @escaping (Bool, any Error?) -> Void) {
+                lock.withLock {
+                    policies.append(policy)
+                    self.reply = reply
+                }
             }
 
             override func invalidate() {

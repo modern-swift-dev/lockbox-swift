@@ -377,8 +377,12 @@
             private func evaluate() async -> LAContext.PolicyEvaluationResult {
                 let authentication = localAuthenticationService
                 let evaluation = Task {
+                    if let service = authentication as? LocalAuthenticationService, case .normal = service.mode {
+                        // `.normal` would also accept the passcode or an Apple Watch, which can't read the item.
+                        return await service.evaluate(policy: .deviceOwnerAuthenticationWithBiometrics, reason: nil)
+                    }
                     // `.createItem` is approved without asking the user.
-                    await authentication.evaluate(access: Self.makeAccessControl(), operation: .useItem, reason: nil)
+                    return await authentication.evaluate(access: Self.makeAccessControl(), operation: .useItem, reason: nil)
                 }
                 self.evaluation = evaluation
                 defer { self.evaluation = nil }

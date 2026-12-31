@@ -13,6 +13,9 @@
 
                 /// Evaluates device-owner authentication without binding evaluation to the
                 /// keychain item's access-control object.
+                ///
+                /// The prompt also accepts the passcode or a paired Apple Watch, whatever the
+                /// object requires. ``BiometricService`` asks for biometrics only in this mode too.
                 case normal
 
                 /// Adapts a security mode for the current execution environment.
